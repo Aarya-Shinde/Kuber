@@ -1,0 +1,24 @@
+from sqlalchemy import create_engine, inspect, text
+from sqlalchemy.orm import sessionmaker
+from models import Base
+
+DB_URL = "sqlite:///kuber.db"
+engine = create_engine(DB_URL, echo=False)
+SessionLocal = sessionmaker(bind=engine)
+
+
+def init_db():
+    # Create any missing tables (e.g. shortcut_presets, recurring_bills)
+    Base.metadata.create_all(bind=engine)
+
+    # Auto-migrate SQLite schema for missing columns on existing tables
+    inspector = inspect(engine)
+    if "financial_events" in inspector.get_table_names():
+        columns = [c["name"] for c in inspector.get_columns("financial_events")]
+        if "tags" not in columns:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE financial_events ADD COLUMN tags VARCHAR;"))
+
+
+def get_session():
+    return SessionLocal()
