@@ -1,0 +1,44 @@
+# Byte-compiled / optimized / DLL files
+__pycache__/
+*.py[cod]
+*$py.class
+
+Kuber Website
+
+# Virtual environments
+venv/
+env/
+ENV/
+.env
+
+# User local data & financial databases
+kuber.db
+kuber.db-journal
+security_config.json
+backups/
+*.kbv
+scratch/
+Running
+commit_all.ps1
+*.ps1
+
+# IDE & OS files
+.vscode/
+.idea/
+*.swp
+*.swo
+.DS_Store
+Thumbs.db
+
+# PyInstaller & build outputs
+build/
+dist/
+*.spec
+*.exe
+*.msi
+*.zip
+*.log
+
+# Pyrefly & diagnostic artifacts
+.gemini/
+*.log
