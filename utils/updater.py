@@ -17,8 +17,7 @@ APP_VERSION = "1.0.0"
 UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/Aarya-Shinde/Kuber/main/Kuber%20Website/downloads/latest.json"
 FALLBACK_GITHUB_API_URL = "https://api.github.com/repos/Aarya-Shinde/Kuber/releases/latest"
 
-# Local file to track attempted updates and prevent infinite update loops
-UPDATE_STATE_FILE = os.path.join(os.path.dirname(os.path.dirname(__file__)), "update_state.json")
+from utils.paths import UPDATE_STATE_PATH as UPDATE_STATE_FILE
 
 
 def parse_version(v_str: str) -> tuple:

@@ -1,8 +1,10 @@
 from sqlalchemy import create_engine, inspect, text
 from sqlalchemy.orm import sessionmaker
 from models import Base
+from utils.paths import DB_PATH
 
-DB_URL = "sqlite:///kuber.db"
+db_url_path = DB_PATH.replace("\\", "/")
+DB_URL = f"sqlite:///{db_url_path}"
 engine = create_engine(DB_URL, echo=False)
 SessionLocal = sessionmaker(bind=engine)
 

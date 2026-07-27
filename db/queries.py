@@ -1059,12 +1059,13 @@ def create_database_backup(backup_dir: str | None = None) -> str:
     except Exception:
         pass
 
-    db_file = "kuber.db"
+    from utils.paths import DB_PATH, BACKUPS_DIR
+    db_file = DB_PATH
     if not os.path.exists(db_file):
         return ""
 
     if not backup_dir:
-        backup_dir = "backups"
+        backup_dir = BACKUPS_DIR
     os.makedirs(backup_dir, exist_ok=True)
 
     timestamp = datetime.now().strftime("%Y%m%d_%H%M%S")

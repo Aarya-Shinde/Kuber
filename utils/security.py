@@ -11,10 +11,7 @@ import secrets
 import zlib
 from datetime import datetime
 from db.init_db import engine, text
-
-CONFIG_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "security_config.json")
-BACKUPS_DIR = os.path.join(os.path.dirname(os.path.dirname(__file__)), "backups")
-DB_PATH = os.path.join(os.path.dirname(os.path.dirname(__file__)), "kuber.db")
+from utils.paths import CONFIG_PATH, BACKUPS_DIR, DB_PATH
 
 try:
     from cryptography.fernet import Fernet
