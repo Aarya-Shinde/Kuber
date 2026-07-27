@@ -1,0 +1,54 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
+    <!-- Static UpgradeCode ensures future versions (v1.1.0, v2.0.0) automatically upgrade existing installations cleanly in place -->
+    <Product Id="*" Name="Kuber Wealth Management Suite" Language="1033" Version="1.0.0.0" Manufacturer="Aarya Shinde" UpgradeCode="B5D9E482-1F4A-4C82-9A2E-8E5A7A0D6F12">
+        <Package InstallerVersion="200" Compressed="yes" InstallScope="perMachine" Platform="x64" Description="Official Microsoft Windows Installer (.msi) for Kuber Wealth Management Suite" />
+
+        <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
+        <MediaTemplate EmbedCab="yes" />
+
+        <Feature Id="ProductFeature" Title="Kuber Application" Level="1">
+            <ComponentGroupRef Id="KuberComponents" />
+            <ComponentRef Id="ApplicationShortcuts" />
+        </Feature>
+
+        <Directory Id="TARGETDIR" Name="SourceDir">
+            <Directory Id="ProgramFiles64Folder">
+                <Directory Id="INSTALLFOLDER" Name="Kuber" />
+            </Directory>
+            <Directory Id="ProgramMenuFolder">
+                <Directory Id="ApplicationProgramsFolder" Name="Kuber" />
+            </Directory>
+            <Directory Id="DesktopFolder" Name="Desktop" />
+        </Directory>
+
+        <DirectoryRef Id="ApplicationProgramsFolder">
+            <Component Id="ApplicationShortcuts" Guid="D2A1C3E4-8B7F-4E9D-A1B2-C3D4E5F6A7B8">
+                <Shortcut Id="ApplicationStartMenuShortcut" 
+                          Name="Kuber" 
+                          Description="Offline-First Personal Wealth Management Suite"
+                          Target="[INSTALLFOLDER]Kuber.exe" 
+                          WorkingDirectory="INSTALLFOLDER"
+                          Icon="KuberIcon.ico" />
+                <Shortcut Id="ApplicationDesktopShortcut"
+                          Directory="DesktopFolder"
+                          Name="Kuber"
+                          Description="Offline-First Personal Wealth Management Suite"
+                          Target="[INSTALLFOLDER]Kuber.exe"
+                          WorkingDirectory="INSTALLFOLDER"
+                          Icon="KuberIcon.ico" />
+                <RemoveFolder Id="CleanUpShortCut" Directory="ApplicationProgramsFolder" On="uninstall" />
+                <RegistryValue Root="HKCU" Key="Software\AaryaShinde\Kuber" Name="installed" Type="integer" Value="1" KeyPath="yes" />
+            </Component>
+        </DirectoryRef>
+
+        <Icon Id="KuberIcon.ico" SourceFile="images\icon.ico" />
+        <Property Id="ARPPRODUCTICON" Value="KuberIcon.ico" />
+        <Property Id="ARPHELPLINK" Value="https://github.com/Aarya-Shinde/Kuber" />
+        <Property Id="ARPURLINFOABOUT" Value="https://github.com/Aarya-Shinde/Kuber" />
+
+        <!-- Microsoft Windows Installer Wizard UI -->
+        <UIRef Id="WixUI_Minimal" />
+        <WixVariable Id="WixUILicenseRtf" Value="installer\license.rtf" />
+    </Product>
+</Wix>

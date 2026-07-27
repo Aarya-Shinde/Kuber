@@ -48,17 +48,40 @@ jobs:
       run: |
         Compress-Archive -Path dist\Kuber\* -DestinationPath Kuber-Windows-Portable.zip
 
-    - name: Upload Build Artifact
+    - name: Compile Windows Setup Installer (Inno Setup .exe)
+      run: |
+        if (Get-Command iscc -ErrorAction SilentlyContinue) {
+          iscc installer\kuber_setup.iss
+        } else {
+          & "C:\Program Files (x86)\Inno Setup 6\iscc.exe" installer\kuber_setup.iss
+        }
+
+    - name: Build Official Microsoft Windows Installer (.msi) with WiX Toolset
+      run: |
+        $wixDir = Get-ChildItem -Path "C:\Program Files (x86)\WiX Toolset v3*\bin" -ErrorAction SilentlyContinue | Select-Object -First 1 -ExpandProperty FullName
+        if ($wixDir) { $env:PATH = "$wixDir;$env:PATH" }
+        
+        New-Item -ItemType Directory -Force -Path dist_installer
+        
+        heat.exe dir dist\Kuber -cg KuberComponents -gg -scom -sreg -srd -dr INSTALLFOLDER -var var.SourceDir -out installer\components.wxs
+        candle.exe -dSourceDir=dist\Kuber installer\kuber.wxs installer\components.wxs -out installer\
+        light.exe -ext WixUIExtension installer\kuber.wixobj installer\components.wixobj -sval -out dist_installer\Kuber-v1.0.0-x64.msi
+
+    - name: Upload Build Artifacts
       uses: actions/upload-artifact@v4
       with:
         name: Kuber-Windows-App
-        path: Kuber-Windows-Portable.zip
+        path: |
+          Kuber-Windows-Portable.zip
+          dist_installer/*
 
-    - name: Create GitHub Release & Upload Binary (On Tag Push)
+    - name: Create GitHub Release & Upload Binaries (On Tag Push)
       if: startsWith(github.ref, 'refs/tags/v')
       uses: softprops/action-gh-release@v2
       with:
-        files: Kuber-Windows-Portable.zip
+        files: |
+          Kuber-Windows-Portable.zip
+          dist_installer/*
         generate_release_notes: true
       env:
         GITHUB_TOKEN: ${{ secrets.GITHUB_TOKEN }}
