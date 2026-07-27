@@ -8,6 +8,7 @@ from PyQt6.QtGui import QPainter, QColor, QPen, QFont
 from PyQt6.QtCore import Qt, QRectF
 from db import queries
 from utils.formatting import format_inr
+from utils.echarts import get_echarts_script_tag
 
 try:
     from PyQt6.QtWebEngineWidgets import QWebEngineView
@@ -70,7 +71,7 @@ class CategoryPieChartWidget(QWidget):
         <!DOCTYPE html>
         <html>
         <head>
-            <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+            {get_echarts_script_tag()}
             <style>
                 body {{ background-color: #121815; margin: 0; color: #FFF; font-family: sans-serif; }}
                 #main {{ width: 100%; height: 210px; }}
@@ -161,7 +162,7 @@ class IncomePieChartWidget(QWidget):
         <!DOCTYPE html>
         <html>
         <head>
-            <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+            {get_echarts_script_tag()}
             <style>
                 body {{ background-color: #121815; margin: 0; color: #FFF; font-family: sans-serif; }}
                 #main {{ width: 100%; height: 210px; }}

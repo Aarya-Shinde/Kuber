@@ -8,6 +8,7 @@ from PyQt6.QtGui import QPainter, QColor, QPen, QFont
 from PyQt6.QtCore import Qt
 from db import queries
 from utils.formatting import format_inr
+from utils.echarts import get_echarts_script_tag
 
 try:
     from PyQt6.QtWebEngineWidgets import QWebEngineView
@@ -126,7 +127,7 @@ class MonthlyBarChartWidget(QWidget):
         <html>
         <head>
             <meta charset="utf-8">
-            <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+            {get_echarts_script_tag()}
             <style>
                 body {{ background-color: #121815; margin: 0; color: #FFF; font-family: sans-serif; overflow: hidden; }}
                 #main {{ width: 100%; height: 240px; }}

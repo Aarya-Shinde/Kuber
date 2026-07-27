@@ -31,8 +31,15 @@ from utils.updater import UpdateCheckerWorker, UpdateInstaller
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Kuber")
-        self.resize(1240, 780)
+        self.setWindowTitle("Kuber — Wealth Management Suite v1.0.0")
+        self.setWindowIcon(icons.get_app_icon())
+        
+        # Responsive sizing for laptops and desktops
+        screen = QApplication.primaryScreen().availableGeometry()
+        w = min(1240, int(screen.width() * 0.90))
+        h = min(780, int(screen.height() * 0.88))
+        self.resize(w, h)
+        self.move(int((screen.width() - w) / 2), int((screen.height() - h) / 2))
 
         central_widget = QWidget()
         main_v_layout = QVBoxLayout(central_widget)

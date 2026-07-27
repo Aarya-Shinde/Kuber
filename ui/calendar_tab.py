@@ -23,7 +23,7 @@ class CalendarTab(QWidget):
 
         # Header Row (No emojis)
         header = QHBoxLayout()
-        title_lbl = QLabel("Monthly Activity Calendar")
+        title_lbl = QLabel("Calendar")
         title_lbl.setObjectName("PageTitle")
         header.addWidget(title_lbl)
         header.addStretch()

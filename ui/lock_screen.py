@@ -12,6 +12,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, pyqtSignal, QTimer
 from PyQt6.QtGui import QFont, QColor
 import utils.security as security
+from utils import icons
 
 
 class LockScreenDialog(QDialog):
@@ -24,6 +25,7 @@ class LockScreenDialog(QDialog):
         self.first_pin = ""
         
         self.setWindowTitle("Kuber")
+        self.setWindowIcon(icons.get_app_icon())
         self.setModal(True)
         self.setFixedSize(420, 600)
         self.setWindowFlags(Qt.WindowType.Dialog | Qt.WindowType.FramelessWindowHint)

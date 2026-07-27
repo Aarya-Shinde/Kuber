@@ -282,7 +282,7 @@ class AccountsTab(QWidget):
         main_v_layout.setSpacing(16)
 
         header = QHBoxLayout()
-        title_lbl = QLabel("Account Vault & Buckets")
+        title_lbl = QLabel("Accounts")
         title_lbl.setObjectName("PageTitle")
         header.addWidget(title_lbl)
         header.addStretch()

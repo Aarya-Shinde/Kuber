@@ -2,6 +2,8 @@
 Kuber Vector Icon Generator.
 Renders crisp vector QIcons for tabs, buttons, and drawers.
 """
+import os
+import sys
 from PyQt6.QtGui import QIcon, QPixmap, QPainter, QColor, QPen, QBrush, QPolygonF
 from PyQt6.QtCore import Qt, QPointF, QRectF
 
@@ -142,4 +144,14 @@ def get_security_icon(color: str = "#00D876") -> QIcon:
     painter.drawEllipse(QPointF(12, 16), 1.5, 1.5)
     painter.end()
     return QIcon(pixmap)
+
+
+def get_app_icon() -> QIcon:
+    """Returns the Kuber application icon from images/icon.png or icon.ico."""
+    base_dir = getattr(sys, '_MEIPASS', os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
+    for icon_name in ("icon.png", "icon.ico"):
+        icon_path = os.path.join(base_dir, "images", icon_name)
+        if os.path.exists(icon_path):
+            return QIcon(icon_path)
+    return QIcon()
 

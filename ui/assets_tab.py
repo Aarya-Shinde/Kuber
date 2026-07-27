@@ -28,7 +28,7 @@ class AssetsTab(QWidget):
         header_text_layout = QVBoxLayout()
         header_text_layout.setSpacing(2)
         
-        title_lbl = QLabel("Assets & Portfolio")
+        title_lbl = QLabel("Assets")
         title_lbl.setObjectName("PageTitle")
         header_text_layout.addWidget(title_lbl)
         header.addLayout(header_text_layout)

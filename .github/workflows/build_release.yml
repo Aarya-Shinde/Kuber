@@ -31,9 +31,11 @@ jobs:
     - name: Build Standalone Windows Executable with PyInstaller
       run: |
         pyinstaller --noconsole --name Kuber `
+          --icon "images/icon.ico" `
           --add-data "ui;ui" `
           --add-data "utils;utils" `
           --add-data "db;db" `
+          --add-data "images;images" `
           --hidden-import sqlalchemy.dialects.sqlite `
           --hidden-import PyQt6.QtWebEngineWidgets `
           --clean `

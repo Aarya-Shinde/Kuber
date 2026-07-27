@@ -2,6 +2,7 @@ import json
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QLabel, QTextBrowser
 from PyQt6.QtCore import pyqtSignal, QUrl
 from db import queries
+from utils.echarts import get_echarts_script_tag
 
 try:
     from PyQt6.QtWebEngineWidgets import QWebEngineView
@@ -71,7 +72,7 @@ class SankeyWidget(QWidget):
         <html>
         <head>
             <meta charset="utf-8">
-            <script src="https://cdn.jsdelivr.net/npm/echarts@5.4.3/dist/echarts.min.js"></script>
+            {get_echarts_script_tag()}
             <style>
                 html, body, #main {{
                     width: 100%;

@@ -42,7 +42,7 @@ class SecurityTab(QWidget):
 
         # 1. Page Title Header
         header_layout = QHBoxLayout()
-        title = QLabel("Security & Privacy")
+        title = QLabel("Security")
         title.setObjectName("PageTitle")
         header_layout.addWidget(title)
         header_layout.addStretch()
