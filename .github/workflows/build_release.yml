@@ -9,6 +9,9 @@ on:
     branches: [ "main" ]
   workflow_dispatch:  # Allows manual triggering from GitHub Actions tab
 
+permissions:
+  contents: write
+
 jobs:
   build-windows:
     runs-on: windows-latest
