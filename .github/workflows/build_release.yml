@@ -31,6 +31,25 @@ jobs:
         python -m pip install --upgrade pip
         pip install -r requirements.txt pyinstaller
 
+    - name: Aggressive Purge of Chromium & Bloatware for Ultra-Lite Build
+      run: |
+        # Uninstall WebEngine so PyInstaller hooks literally cannot find it
+        pip uninstall -y PyQt6-WebEngine PyQt6-WebEngine-Qt6
+        
+        # Delete heavy, unused Qt6 DLLs (QML, 3D, Multimedia) to save ~100MB more
+        $site = python -c "import site; print(site.getsitepackages()[0])"
+        $bin = Join-Path $site "PyQt6\Qt6\bin"
+        if (Test-Path $bin) {
+            Remove-Item -Path "$bin\*3D*.dll" -Force -ErrorAction SilentlyContinue
+            Remove-Item -Path "$bin\*Multimedia*.dll" -Force -ErrorAction SilentlyContinue
+            Remove-Item -Path "$bin\*Pdf*.dll" -Force -ErrorAction SilentlyContinue
+            Remove-Item -Path "$bin\*Qml*.dll" -Force -ErrorAction SilentlyContinue
+            Remove-Item -Path "$bin\*Quick*.dll" -Force -ErrorAction SilentlyContinue
+            Remove-Item -Path "$bin\*VirtualKeyboard*.dll" -Force -ErrorAction SilentlyContinue
+            Remove-Item -Path "$bin\*Sensors*.dll" -Force -ErrorAction SilentlyContinue
+            Remove-Item -Path "$bin\*Bluetooth*.dll" -Force -ErrorAction SilentlyContinue
+        }
+
     - name: Build Standalone Windows Executable with PyInstaller
       run: |
         pyinstaller --noconsole --name Kuber `
@@ -40,7 +59,20 @@ jobs:
           --add-data "db;db" `
           --add-data "images;images" `
           --hidden-import sqlalchemy.dialects.sqlite `
-          --hidden-import PyQt6.QtWebEngineWidgets `
+          --exclude-module PyQt6.QtWebEngineCore `
+          --exclude-module PyQt6.QtWebEngineWidgets `
+          --exclude-module PyQt6.Qt3DCore `
+          --exclude-module PyQt6.Qt3DRender `
+          --exclude-module PyQt6.QtMultimedia `
+          --exclude-module PyQt6.QtQml `
+          --exclude-module PyQt6.QtQuick `
+          --exclude-module PyQt6.QtQuickWidgets `
+          --exclude-module PyQt6.QtVirtualKeyboard `
+          --exclude-module PyQt6.QtDesigner `
+          --exclude-module PyQt6.QtPdf `
+          --exclude-module tkinter `
+          --exclude-module unittest `
+          --exclude-module pydoc `
           --clean `
           main.py
 
