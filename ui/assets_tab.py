@@ -87,6 +87,7 @@ class AssetsTab(QWidget):
 
         self.empty_label = QLabel("No assets yet. Click '+ Add Asset' above to start tracking!")
         self.empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty_label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.empty_label.setStyleSheet("color: #8892B0; font-size: 14px; padding: 40px; background: transparent; border: none;")
         table_v_layout.addWidget(self.empty_label)
 

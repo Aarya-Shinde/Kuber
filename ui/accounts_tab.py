@@ -335,6 +335,7 @@ class AccountsTab(QWidget):
 
         self.empty_label = QLabel("No account buckets added yet. Click '+ Add Account' above.")
         self.empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty_label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.empty_label.setStyleSheet("color: gray; padding: 40px;")
         body_layout.addWidget(self.empty_label, stretch=1)
 

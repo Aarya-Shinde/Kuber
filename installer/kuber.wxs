@@ -1,8 +1,8 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <Wix xmlns="http://schemas.microsoft.com/wix/2006/wi">
     <!-- Static UpgradeCode ensures future versions (v1.1.0, v2.0.0) automatically upgrade existing installations cleanly in place -->
-    <Product Id="*" Name="Kuber Wealth Management Suite" Language="1033" Version="1.0.0.0" Manufacturer="Aarya Shinde" UpgradeCode="B5D9E482-1F4A-4C82-9A2E-8E5A7A0D6F12">
-        <Package InstallerVersion="200" Compressed="yes" InstallScope="perMachine" Platform="x64" Description="Official Microsoft Windows Installer (.msi) for Kuber Wealth Management Suite" />
+    <Product Id="*" Name="Kuber" Language="1033" Version="1.0.0.0" Manufacturer="Aarya Shinde" UpgradeCode="B5D9E482-1F4A-4C82-9A2E-8E5A7A0D6F12">
+        <Package InstallerVersion="200" Compressed="yes" InstallScope="perMachine" Platform="x64" Description="Official Microsoft Windows Installer (.msi) for Kuber" />
 
         <MajorUpgrade DowngradeErrorMessage="A newer version of [ProductName] is already installed." />
         <MediaTemplate EmbedCab="yes" />

@@ -31,7 +31,7 @@ from utils.updater import UpdateCheckerWorker, UpdateInstaller
 class MainWindow(QMainWindow):
     def __init__(self):
         super().__init__()
-        self.setWindowTitle("Kuber — Wealth Management Suite v1.0.0")
+        self.setWindowTitle("Kuber")
         self.setWindowIcon(icons.get_app_icon())
         
         # Responsive sizing for laptops and desktops
@@ -59,20 +59,20 @@ class MainWindow(QMainWindow):
 
         self.is_privacy_mode = security.is_privacy_mode_active()
         
-        self.update_btn = QPushButton("✨ Update Available")
+        self.update_btn = QPushButton(" Update Available")
         self.update_btn.setObjectName("GoldButton")
         self.update_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.update_btn.setVisible(False)
         self.update_btn.clicked.connect(self._on_update_clicked)
         header_layout.addWidget(self.update_btn)
 
-        self.privacy_btn = QPushButton("Privacy Mode: ON" if self.is_privacy_mode else "Privacy Mode: OFF")
+        self.privacy_btn = QPushButton("Privacy: ON" if self.is_privacy_mode else "Privacy: OFF")
         self.privacy_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self._update_privacy_btn_style()
         self.privacy_btn.clicked.connect(self._toggle_privacy_mode)
         header_layout.addWidget(self.privacy_btn)
 
-        self.global_quick_add_btn = QPushButton("Quick Add (Ctrl+N)")
+        self.global_quick_add_btn = QPushButton("Quick Add")
         self.global_quick_add_btn.setObjectName("PrimaryButton")
         self.global_quick_add_btn.setIcon(icons.get_plus_icon("#FFFFFF"))
         self.global_quick_add_btn.clicked.connect(self._open_quick_add)
@@ -319,10 +319,10 @@ class MainWindow(QMainWindow):
 
     def _update_privacy_btn_style(self):
         if self.is_privacy_mode:
-            self.privacy_btn.setText("Privacy Mode: ON")
+            self.privacy_btn.setText("Privacy: ON")
             self.privacy_btn.setStyleSheet("background-color: #F59E0B; color: #000000; font-weight: bold; border: none; padding: 6px 12px; border-radius: 6px;")
         else:
-            self.privacy_btn.setText("Privacy Mode: OFF")
+            self.privacy_btn.setText("Privacy: OFF")
             self.privacy_btn.setStyleSheet("background-color: #141A17; color: #8892B0; border: 1px solid #23342B; font-weight: bold; padding: 6px 12px; border-radius: 6px;")
 
     def _toggle_privacy_mode(self):
@@ -345,7 +345,7 @@ class MainWindow(QMainWindow):
     def _on_update_available(self, update_info: dict):
         self._pending_update_info = update_info
         ver = update_info.get("version", "")
-        self.update_btn.setText(f"✨ Update to v{ver}")
+        self.update_btn.setText(f"Update to v{ver}")
         self.update_btn.setToolTip(update_info.get("changelog", "Click to install update"))
         self.update_btn.setVisible(True)
 

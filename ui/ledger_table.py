@@ -70,6 +70,7 @@ class LedgerTableView(QWidget):
             "Press <b>Ctrl+N</b> or click <b>+ Quick Add</b> to capture your first transaction."
         )
         self.empty_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.empty_label.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.empty_label.setStyleSheet("color: #888888; font-size: 14px; padding: 50px;")
         layout.addWidget(self.empty_label)
 
