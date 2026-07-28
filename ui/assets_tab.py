@@ -3,7 +3,7 @@ Assets & Portfolio tab. Executive UI with stat cards, grouped tree view, valuati
 """
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QTreeWidget, QTreeWidgetItem,
-    QFrame, QHeaderView, QMenu, QMessageBox
+    QFrame, QHeaderView, QMenu, QMessageBox, QSizePolicy
 )
 from PyQt6.QtGui import QFont
 from PyQt6.QtCore import Qt, QPoint

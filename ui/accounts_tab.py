@@ -1,4 +1,4 @@
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QCheckBox, QFrame, QScrollArea, QGridLayout, QMenu
+from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel, QPushButton, QCheckBox, QFrame, QScrollArea, QGridLayout, QMenu, QSizePolicy
 from PyQt6.QtCore import Qt, QPoint, QRectF, QTimer
 from PyQt6.QtGui import QPainter, QColor, QPen, QBrush
 

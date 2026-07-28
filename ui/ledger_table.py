@@ -1,6 +1,6 @@
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QTableView, QLineEdit, QComboBox,
-    QHeaderView, QMenu, QMessageBox, QPushButton, QFileDialog, QLabel
+    QHeaderView, QMenu, QMessageBox, QPushButton, QFileDialog, QLabel, QSizePolicy
 )
 from PyQt6.QtCore import Qt, QPoint
 from db import queries
