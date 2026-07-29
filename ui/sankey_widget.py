@@ -1,14 +1,13 @@
-import json
-from PyQt6.QtWidgets import QWidget, QVBoxLayout, QLabel, QTextBrowser
-from PyQt6.QtCore import pyqtSignal, QUrl
+"""
+Native Cash Flow Widget.
+Replaces the HTML/ECharts Sankey diagram with a pure QPainter implementation.
+Visualizes the flow of money from Income -> Accounts -> Expenses.
+"""
+from PyQt6.QtWidgets import QWidget, QVBoxLayout, QLabel
+from PyQt6.QtGui import QPainter, QColor, QPen, QFont, QPainterPath
+from PyQt6.QtCore import Qt, QPointF, pyqtSignal
 from db import queries
-from utils.echarts import get_echarts_script_tag
-
-try:
-    from PyQt6.QtWebEngineWidgets import QWebEngineView
-    HAS_WEBENGINE = True
-except ImportError:
-    HAS_WEBENGINE = False
+from utils.formatting import format_inr
 
 
 class SankeyWidget(QWidget):
@@ -18,163 +17,140 @@ class SankeyWidget(QWidget):
         super().__init__(parent)
         self.layout = QVBoxLayout(self)
         self.layout.setContentsMargins(0, 0, 0, 0)
+        self.layout.setSpacing(0)
 
-        if HAS_WEBENGINE:
-            self.web_view = QWebEngineView()
-            self.web_view.setMinimumHeight(320)
-            self.layout.addWidget(self.web_view)
-        else:
-            self.text_browser = QTextBrowser()
-            self.text_browser.setOpenExternalLinks(False)
-            self.text_browser.setStyleSheet("background-color: #121815; border: none; color: #CCCCCC;")
-            self.layout.addWidget(self.text_browser)
+        hdr = QLabel("<b style='font-size:13px; color:#10B981;'>Cash Flow Streams (Follow The Money)</b>")
+        hdr.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        self.layout.addWidget(hdr)
 
+        self.chart = _SankeyNativeCanvas()
+        self.layout.addWidget(self.chart)
         self._current_month = None
-        self.refresh()
 
     def set_month(self, month: str | None):
         self._current_month = month
         self.refresh()
 
     def refresh(self):
-        sankey_data = queries.get_sankey_data(self._current_month)
-        nodes = sankey_data["nodes"]
-        links = sankey_data["links"]
+        self.chart.refresh_data(self._current_month)
+
+
+class _SankeyNativeCanvas(QWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.setMinimumHeight(300)
+        self._data = {"nodes": [], "links": []}
+
+    def refresh_data(self, month):
+        self._data = queries.get_sankey_data(month)
+        self.update()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+        
+        rect = self.rect()
+        width = rect.width()
+        height = rect.height()
+        painter.fillRect(rect, QColor("#121815"))
+
+        nodes = self._data.get("nodes", [])
+        links = self._data.get("links", [])
 
         if not links:
-            empty_html = """
-            <html>
-            <body style="font-family: system-ui, sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; color: #888; background: #121815;">
-                <div style="text-align: center;">
-                    <h3 style="color:#10B981;">No Cash Flow Data Available</h3>
-                    <p style="font-size:12px;">Log transactions using Quick Add (Ctrl+N) to see your money flow streams!</p>
-                </div>
-            </body>
-            </html>
-            """
-            if HAS_WEBENGINE:
-                self.web_view.setHtml(empty_html)
-            else:
-                self.text_browser.setHtml(empty_html)
+            painter.setPen(QColor("#888888"))
+            painter.setFont(QFont("Segoe UI", 10))
+            painter.drawText(rect, Qt.AlignmentFlag.AlignCenter, "No Cash Flow Data Available.\nLog transactions to see your money flow!")
             return
 
-        if HAS_WEBENGINE:
-            self._render_echarts(nodes, links)
-        else:
-            self._render_svg_fallback(nodes, links)
+        # Super simple algorithm:
+        # 1. Collect Sources (no incoming links) and Targets (no outgoing links), and Middle nodes.
+        sources = set(l["source"] for l in links)
+        targets = set(l["target"] for l in links)
+        all_names = sources.union(targets)
+        
+        left_nodes = [n for n in all_names if n not in targets]
+        right_nodes = [n for n in all_names if n not in sources]
+        mid_nodes = [n for n in all_names if n in sources and n in targets]
 
-    def _render_echarts(self, nodes, links):
-        nodes_json = json.dumps(nodes)
-        links_json = json.dumps(links)
+        # Draw columns: Left (Income), Mid (Accounts), Right (Expenses)
+        columns = [left_nodes, mid_nodes, right_nodes]
+        
+        # Calculate node values for sizing
+        node_vals = {}
+        for l in links:
+            node_vals[l["source"]] = node_vals.get(l["source"], 0) + l["value"]
+            node_vals[l["target"]] = node_vals.get(l["target"], 0) + l["value"]
 
-        html_content = f"""
-        <!DOCTYPE html>
-        <html>
-        <head>
-            <meta charset="utf-8">
-            {get_echarts_script_tag()}
-            <style>
-                html, body, #main {{
-                    width: 100%;
-                    height: 100%;
-                    margin: 0;
-                    padding: 0;
-                    background-color: #121815;
-                    overflow: hidden;
-                }}
-            </style>
-        </head>
-        <body>
-            <div id="main"></div>
-            <script>
-                var chartDom = document.getElementById('main');
-                var myChart = echarts.init(chartDom, 'dark');
+        max_val = max(node_vals.values()) if node_vals else 1
 
-                var option = {{
-                    backgroundColor: '#121815',
-                    title: {{
-                        text: 'Cash Flow Streams (Follow The Money)',
-                        left: 'center',
-                        top: 6,
-                        textStyle: {{
-                            color: '#10B981',
-                            fontSize: 13,
-                            fontWeight: 'bold'
-                        }}
-                    }},
-                    tooltip: {{
-                        trigger: 'item',
-                        triggerOn: 'mousemove',
-                        formatter: function (params) {{
-                            if (params.dataType === 'node') {{
-                                return '<b>' + params.name + '</b><br/>Total Flow: ₹' + params.value.toLocaleString();
-                            }} else {{
-                                return params.data.source + ' ➔ ' + params.data.target + '<br/><b>Amount: ₹' + params.data.value.toLocaleString() + '</b>';
-                            }}
-                        }}
-                    }},
-                    color: [
-                        '#10B981', '#3B82F6', '#8B5CF6', '#EC4899', '#F59E0B',
-                        '#14B8A6', '#06B6D4', '#84CC16', '#F97316', '#D946EF',
-                        '#6366F1', '#A855F7', '#22C55E', '#0EA5E9', '#E11D48'
-                    ],
-                    series: [{{
-                        type: 'sankey',
-                        left: '4%',
-                        right: '4%',
-                        top: '16%',
-                        bottom: '8%',
-                        nodeWidth: 22,
-                        nodeGap: 18,
-                        nodeAlign: 'left',
-                        layoutIterations: 64,
-                        draggable: true,
-                        data: {nodes_json},
-                        links: {links_json},
-                        emphasis: {{
-                            focus: 'adjacency'
-                        }},
-                        lineStyle: {{
-                            color: 'gradient',
-                            curveness: 0.65,
-                            opacity: 0.45
-                        }},
-                        label: {{
-                            color: '#F9FAFB',
-                            fontSize: 12,
-                            fontFamily: 'Segoe UI, Outfit, sans-serif',
-                            fontWeight: 'bold',
-                            formatter: function (params) {{
-                                var val = params.value;
-                                var valStr = val >= 10000000 ? '₹' + (val / 10000000).toFixed(2) + 'Cr' :
-                                             (val >= 100000 ? '₹' + (val / 100000).toFixed(2) + 'L' :
-                                             (val >= 1000 ? '₹' + (val / 1000).toFixed(1) + 'k' : '₹' + Math.round(val)));
-                                return params.name + ' (' + valStr + ')';
-                            }}
-                        }},
-                        itemStyle: {{
-                            borderWidth: 1,
-                            borderColor: '#2E453A',
-                            borderRadius: 4,
-                            shadowBlur: 10,
-                            shadowColor: 'rgba(16, 185, 129, 0.2)'
-                        }}
-                    }}]
-                }};
+        # Position nodes
+        node_rects = {}
+        col_w = width / 3
+        margin_x = 20
+        margin_y = 40
+        
+        for c_idx, col in enumerate(columns):
+            if not col: continue
+            
+            x_center = margin_x + (col_w * c_idx) + (col_w / 2)
+            y_step = (height - (margin_y * 2)) / len(col)
+            
+            for r_idx, name in enumerate(col):
+                y_center = margin_y + (y_step * r_idx) + (y_step / 2)
+                
+                # Size based on value
+                val = node_vals.get(name, 0)
+                box_h = max(25, min(80, (val / max_val) * 80))
+                box_w = 120
+                
+                nx = x_center - (box_w / 2)
+                ny = y_center - (box_h / 2)
+                node_rects[name] = {"x": nx, "y": ny, "w": box_w, "h": box_h, "cx": x_center, "cy": y_center}
 
-                myChart.setOption(option);
-                window.onresize = function() {{
-                    myChart.resize();
-                }};
-            </script>
-        </body>
-        </html>
-        """
-        self.web_view.setHtml(html_content)
-
-    def _render_svg_fallback(self, nodes, links):
-        html_lines = ["<h3>Cash Flow Breakdown</h3><ul>"]
+        # Draw Links
         for link in links:
-            html_lines.append(f"<li><b>{link['source']}</b> ➔ <b>{link['target']}</b>: ₹{link['value']:,.2f}</li>")
-        html_lines.append("</ul>")
-        self.text_browser.setHtml("".join(html_lines))
+            src = node_rects.get(link["source"])
+            tgt = node_rects.get(link["target"])
+            if not src or not tgt: continue
+            
+            val = link["value"]
+            thickness = max(2, min(15, (val / max_val) * 15))
+            
+            path = QPainterPath()
+            start_x = src["x"] + src["w"]
+            start_y = src["cy"]
+            end_x = tgt["x"]
+            end_y = tgt["cy"]
+            
+            path.moveTo(start_x, start_y)
+            ctrl1_x = start_x + (end_x - start_x) / 2
+            path.cubicTo(ctrl1_x, start_y, ctrl1_x, end_y, end_x, end_y)
+            
+            pen = QPen(QColor(16, 185, 129, 80), thickness)
+            pen.setCapStyle(Qt.PenCapStyle.RoundCap)
+            painter.setPen(pen)
+            painter.setBrush(Qt.BrushStyle.NoBrush)
+            painter.drawPath(path)
+
+        # Draw Nodes
+        painter.setFont(QFont("Segoe UI", 8, QFont.Weight.Bold))
+        for name, r in node_rects.items():
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.setBrush(QColor("#1B2620"))
+            painter.drawRoundedRect(int(r["x"]), int(r["y"]), int(r["w"]), int(r["h"]), 4, 4)
+            
+            # Left edge highlight
+            painter.setBrush(QColor("#10B981"))
+            painter.drawRoundedRect(int(r["x"]), int(r["y"]), 4, int(r["h"]), 2, 2)
+            
+            painter.setPen(QColor("#FFFFFF"))
+            fm = painter.fontMetrics()
+            elided_name = fm.elidedText(name, Qt.TextElideMode.ElideRight, int(r["w"] - 10))
+            painter.drawText(int(r["x"] + 10), int(r["cy"] - 2), elided_name)
+            
+            val = node_vals.get(name, 0)
+            painter.setPen(QColor("#9CA3AF"))
+            painter.setFont(QFont("Segoe UI", 7))
+            painter.drawText(int(r["x"] + 10), int(r["cy"] + 12), format_inr(val, include_symbol=False))
+            painter.setFont(QFont("Segoe UI", 8, QFont.Weight.Bold))

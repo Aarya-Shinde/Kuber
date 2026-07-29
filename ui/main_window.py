@@ -53,7 +53,7 @@ class MainWindow(QMainWindow):
         header_layout.setContentsMargins(20, 12, 20, 12)
 
         title_lbl = QLabel("KUBER")
-        title_lbl.setStyleSheet("font-family: 'Segoe UI', 'Outfit', sans-serif; font-size: 24px; font-weight: bold; letter-spacing: 3px; color: #10B981; border: none; background: transparent;")
+        title_lbl.setStyleSheet("font-family: 'Segoe UI', system-ui, -apple-system, sans-serif; font-size: 24px; font-weight: bold; letter-spacing: 3px; color: #10B981; border: none; background: transparent;")
         header_layout.addWidget(title_lbl)
         header_layout.addStretch()
 

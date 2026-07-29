@@ -28,15 +28,15 @@ class LedgerTableView(QWidget):
         filter_bar.addWidget(self.category_combo)
 
         # Data Export & Backup Buttons
-        export_csv_btn = QPushButton("Export CSV")
-        export_csv_btn.setToolTip("Export Ledger to CSV file")
-        export_csv_btn.clicked.connect(self._export_csv)
-        filter_bar.addWidget(export_csv_btn)
+        export_btn = QPushButton("Export Data")
+        export_btn.setToolTip("Export Ledger to CSV or JSON")
+        export_btn.clicked.connect(self._export_data)
+        filter_bar.addWidget(export_btn)
 
-        export_json_btn = QPushButton("Export JSON")
-        export_json_btn.setToolTip("Export Ledger to JSON file")
-        export_json_btn.clicked.connect(self._export_json)
-        filter_bar.addWidget(export_json_btn)
+        import_btn = QPushButton("Import Data")
+        import_btn.setToolTip("Import Ledger from CSV or JSON")
+        import_btn.clicked.connect(self._import_data)
+        filter_bar.addWidget(import_btn)
 
         backup_btn = QPushButton("Backup DB")
         backup_btn.setToolTip("Create instant timestamped database backup")
@@ -184,21 +184,14 @@ class LedgerTableView(QWidget):
                     if hasattr(main_window, 'assets_tab'):
                         main_window.assets_tab.refresh()
 
-    def _export_csv(self):
-        filename, _ = QFileDialog.getSaveFileName(self, "Export Ledger to CSV", "kuber_ledger.csv", "CSV Files (*.csv)")
+    def _export_data(self):
+        filename, _ = QFileDialog.getSaveFileName(self, "Export Ledger", "kuber_ledger.csv", "Data Files (*.csv *.json)")
         if filename:
-            if queries.export_ledger_to_csv(filename):
+            success = queries.export_ledger_to_json(filename) if filename.endswith('.json') else queries.export_ledger_to_csv(filename)
+            if success:
                 QMessageBox.information(self, "Export Successful", f"Ledger exported to:\n{filename}")
             else:
-                QMessageBox.warning(self, "Export Failed", "No transaction events to export.")
-
-    def _export_json(self):
-        filename, _ = QFileDialog.getSaveFileName(self, "Export Ledger to JSON", "kuber_ledger.json", "JSON Files (*.json)")
-        if filename:
-            if queries.export_ledger_to_json(filename):
-                QMessageBox.information(self, "Export Successful", f"Ledger exported to:\n{filename}")
-            else:
-                QMessageBox.warning(self, "Export Failed", "Failed to export ledger to JSON.")
+                QMessageBox.warning(self, "Export Failed", "Failed to export ledger data.")
 
     def _create_backup(self):
         backup_path = queries.create_database_backup()
@@ -206,3 +199,18 @@ class LedgerTableView(QWidget):
             QMessageBox.information(self, "Database Backup Created", f"Timestamped backup saved to:\n{backup_path}")
         else:
             QMessageBox.warning(self, "Backup Failed", "Could not locate kuber.db file.")
+
+    def _import_data(self):
+        filename, _ = QFileDialog.getOpenFileName(self, "Import Ledger", "", "Data Files (*.csv *.json)")
+        if filename:
+            try:
+                imported, skipped = queries.import_ledger_from_json(filename) if filename.endswith('.json') else queries.import_ledger_from_csv(filename)
+                msg = f"Successfully imported {imported} events."
+                if skipped > 0:
+                    msg += f"\nSkipped {skipped} events (invalid format or redacted)."
+                QMessageBox.information(self, "Import Successful", msg)
+                main_window = self.window()
+                if hasattr(main_window, 'refresh_all_tabs'):
+                    main_window.refresh_all_tabs()
+            except Exception as e:
+                QMessageBox.critical(self, "Import Failed", f"Failed to import data:\n{str(e)}")

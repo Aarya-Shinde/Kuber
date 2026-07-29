@@ -1,23 +1,37 @@
 """
 Stock Market Style Smooth Area Cash Flow Trend Chart.
-Renders Income (Green) and Expenses (Red) as smooth curves with gradients.
-Supports WebEngine ECharts with pure PyQt QPainter fallback.
+Renders Income (Green) and Expenses (Red) as smooth curves with gradients
+using pure QPainter, eliminating all external browser dependencies.
 """
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel
 from PyQt6.QtGui import QPainter, QColor, QPen, QFont, QPolygonF, QBrush
 from PyQt6.QtCore import Qt, QPointF
 from db import queries
 from utils.formatting import format_inr
-from utils.echarts import get_echarts_script_tag
-
-try:
-    from PyQt6.QtWebEngineWidgets import QWebEngineView
-    HAS_WEBENGINE = True
-except ImportError:
-    HAS_WEBENGINE = False
 
 
-class StockChartNativeWidget(QWidget):
+class StockChartWidget(QWidget):
+    def __init__(self, parent=None):
+        super().__init__(parent)
+        self.layout = QVBoxLayout(self)
+        self.layout.setContentsMargins(0, 0, 0, 0)
+        self.layout.setSpacing(4)
+
+        # Compact Header Legend
+        hdr = QHBoxLayout()
+        hdr.addWidget(QLabel("<b style='font-size:12px;'>Cash Flow Trend</b>"))
+        hdr.addStretch()
+        hdr.addWidget(QLabel("<span style='color:#10B981; font-size:11px;'>● Income</span> &nbsp;|&nbsp; <span style='color:#EF4444; font-size:11px;'>● Expense</span>"))
+        self.layout.addLayout(hdr)
+
+        self.chart = _StockChartNativeCanvas()
+        self.layout.addWidget(self.chart)
+
+    def refresh(self):
+        self.chart.refresh_data()
+
+
+class _StockChartNativeCanvas(QWidget):
     def __init__(self, parent=None):
         super().__init__(parent)
         self.setMinimumHeight(180)
@@ -107,180 +121,51 @@ class StockChartNativeWidget(QWidget):
         inc_poly.append(QPointF(last_x, padding_top + chart_h))
         exp_poly.append(QPointF(last_x, padding_top + chart_h))
 
-        # Expense Fill & Line
-        exp_brush = QBrush(QColor(239, 68, 68, 60))
-        painter.setBrush(exp_brush)
+        from PyQt6.QtGui import QLinearGradient
+        
+        # Expense Area Fill
+        grad_exp = QLinearGradient(0, padding_top, 0, padding_top + chart_h)
+        grad_exp.setColorAt(0, QColor(239, 68, 68, 80))
+        grad_exp.setColorAt(1, QColor(239, 68, 68, 5))
+        painter.setBrush(QBrush(grad_exp))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.drawPolygon(exp_poly)
-        painter.setPen(QPen(QColor("#EF4444"), 2))
-        for i in range(len(exp_points) - 1):
-            painter.drawLine(exp_points[i], exp_points[i+1])
-
-        # Income Fill & Line
-        inc_brush = QBrush(QColor(16, 185, 129, 60))
-        painter.setBrush(inc_brush)
+        
+        # Income Area Fill
+        grad_inc = QLinearGradient(0, padding_top, 0, padding_top + chart_h)
+        grad_inc.setColorAt(0, QColor(16, 185, 129, 80))
+        grad_inc.setColorAt(1, QColor(16, 185, 129, 5))
+        painter.setBrush(QBrush(grad_inc))
         painter.setPen(Qt.PenStyle.NoPen)
         painter.drawPolygon(inc_poly)
-        painter.setPen(QPen(QColor("#10B981"), 2))
+
+        # Draw Lines & Points on Top
+        painter.setBrush(QColor("#121815"))
+        
+        # Expense Line & Points
+        painter.setPen(QPen(QColor("#EF4444"), 2.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
+        for i in range(len(exp_points) - 1):
+            painter.drawLine(exp_points[i], exp_points[i+1])
+        for pt in exp_points:
+            painter.drawEllipse(pt, 3, 3)
+
+        # Income Line & Points
+        painter.setPen(QPen(QColor("#10B981"), 2.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
         for i in range(len(inc_points) - 1):
             painter.drawLine(inc_points[i], inc_points[i+1])
+        for pt in inc_points:
+            painter.drawEllipse(pt, 3, 3)
 
-        # Permanent Data Labels (No Hover Needed)
+        # Permanent Data Labels
         painter.setFont(QFont("Segoe UI", 7, QFont.Weight.Bold))
         for idx, pt in enumerate(inc_points):
             val = self._data[idx]["income"]
             if val > 0:
                 painter.setPen(QColor("#10B981"))
-                painter.drawText(int(pt.x() - 20), int(pt.y() - 5), 40, 12, Qt.AlignmentFlag.AlignCenter, format_inr(val, include_symbol=False))
+                painter.drawText(int(pt.x() - 20), int(pt.y() - 8), 40, 12, Qt.AlignmentFlag.AlignCenter, format_inr(val, include_symbol=False))
 
         for idx, pt in enumerate(exp_points):
             val = self._data[idx]["expense"]
             if val > 0:
                 painter.setPen(QColor("#EF4444"))
-                painter.drawText(int(pt.x() - 20), int(pt.y() + 15), 40, 12, Qt.AlignmentFlag.AlignCenter, format_inr(val, include_symbol=False))
-
-
-class StockChartWidget(QWidget):
-    def __init__(self, parent=None):
-        super().__init__(parent)
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.setSpacing(4)
-
-        # Compact Header Legend
-        hdr = QHBoxLayout()
-        hdr.addWidget(QLabel("<b style='font-size:12px;'>Cash Flow Trend</b>"))
-        hdr.addStretch()
-        hdr.addWidget(QLabel("<span style='color:#10B981; font-size:11px;'>● Income</span> &nbsp;|&nbsp; <span style='color:#EF4444; font-size:11px;'>● Expense</span>"))
-        layout.addLayout(hdr)
-
-        if HAS_WEBENGINE:
-            self.web_view = QWebEngineView()
-            self.web_view.setMinimumHeight(190)
-            self.web_view.setMaximumHeight(210)
-            layout.addWidget(self.web_view)
-        else:
-            self.native_chart = StockChartNativeWidget()
-            layout.addWidget(self.native_chart)
-
-        self.refresh()
-
-    def refresh(self):
-        if HAS_WEBENGINE:
-            self._render_echarts()
-        else:
-            self.native_chart.refresh_data()
-
-    def _render_echarts(self):
-        monthly = queries.get_monthly_cashflow()
-        months = [m["month"] for m in monthly[-12:]]
-        incomes = [m["income"] for m in monthly[-12:]]
-        expenses = [m["expense"] for m in monthly[-12:]]
-
-        html = f"""
-        <!DOCTYPE html>
-        <html>
-        <head>
-            {get_echarts_script_tag()}
-            <style>
-                body {{ background-color: #121815; margin: 0; color: #FFF; font-family: sans-serif; }}
-                #main {{ width: 100%; height: 190px; }}
-            </style>
-        </head>
-        <body>
-            <div id="main"></div>
-            <script>
-                var chart = echarts.init(document.getElementById('main'), 'dark');
-                var option = {{
-                    backgroundColor: '#121815',
-                    tooltip: {{ 
-                        trigger: 'axis', 
-                        axisPointer: {{ type: 'cross', label: {{ backgroundColor: '#1B2620' }} }} 
-                    }},
-                    legend: {{ show: false }},
-                    grid: {{ left: '4%', right: '4%', bottom: '8%', top: '14%', containLabel: true }},
-                    xAxis: {{
-                        type: 'category',
-                        boundaryGap: false,
-                        data: {months},
-                        axisLine: {{ lineStyle: {{ color: '#1B2620' }} }},
-                        axisLabel: {{ color: '#888', fontSize: 10 }}
-                    }},
-                    yAxis: {{
-                        type: 'value',
-                        axisLine: {{ lineStyle: {{ color: '#1B2620' }} }},
-                        splitLine: {{ lineStyle: {{ color: '#1B2620', type: 'dashed' }} }},
-                        axisLabel: {{ color: '#888', fontSize: 10 }}
-                    }},
-                    series: [
-                        {{
-                            name: 'Income',
-                            type: 'line',
-                            smooth: true,
-                            showSymbol: true,
-                            symbolSize: 6,
-                            data: {incomes},
-                            itemStyle: {{ color: '#10B981' }},
-                            lineStyle: {{ width: 3, color: '#10B981' }},
-                            label: {{
-                                show: true,
-                                position: 'top',
-                                color: '#10B981',
-                                fontSize: 10,
-                                fontWeight: 'bold',
-                                formatter: function(params) {{
-                                    var val = params.value;
-                                    if (val === 0) return '';
-                                    if (val >= 10000000) return '₹' + (val/10000000).toFixed(1) + 'Cr';
-                                    if (val >= 100000) return '₹' + (val/100000).toFixed(1) + 'L';
-                                    if (val >= 1000) return '₹' + (val/1000).toFixed(0) + 'k';
-                                    return '₹' + val;
-                                }}
-                            }},
-                            areaStyle: {{
-                                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                                    {{ offset: 0, color: 'rgba(16,185,129,0.4)' }},
-                                    {{ offset: 1, color: 'rgba(16,185,129,0.0)' }}
-                                ])
-                            }}
-                        }},
-                        {{
-                            name: 'Expense',
-                            type: 'line',
-                            smooth: true,
-                            showSymbol: true,
-                            symbolSize: 6,
-                            data: {expenses},
-                            itemStyle: {{ color: '#EF4444' }},
-                            lineStyle: {{ width: 3, color: '#EF4444' }},
-                            label: {{
-                                show: true,
-                                position: 'bottom',
-                                color: '#EF4444',
-                                fontSize: 10,
-                                fontWeight: 'bold',
-                                formatter: function(params) {{
-                                    var val = params.value;
-                                    if (val === 0) return '';
-                                    if (val >= 10000000) return '₹' + (val/10000000).toFixed(1) + 'Cr';
-                                    if (val >= 100000) return '₹' + (val/100000).toFixed(1) + 'L';
-                                    if (val >= 1000) return '₹' + (val/1000).toFixed(0) + 'k';
-                                    return '₹' + val;
-                                }}
-                            }},
-                            areaStyle: {{
-                                color: new echarts.graphic.LinearGradient(0, 0, 0, 1, [
-                                    {{ offset: 0, color: 'rgba(239,68,68,0.4)' }},
-                                    {{ offset: 1, color: 'rgba(239,68,68,0.0)' }}
-                                ])
-                            }}
-                        }}
-                    ]
-                }};
-                chart.setOption(option);
-            </script>
-        </body>
-        </html>
-        """
-        self.web_view.setHtml(html)
-
+                painter.drawText(int(pt.x() - 20), int(pt.y() + 8), 40, 12, Qt.AlignmentFlag.AlignCenter, format_inr(val, include_symbol=False))

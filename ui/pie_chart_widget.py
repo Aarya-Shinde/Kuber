@@ -1,20 +1,105 @@
 """
 Category Expense Donut & Income Sources Pie Chart Graphic Components.
-Provides rich visual breakdowns of spending and earning by category with legend swatches.
-Supports WebEngine ECharts with pure PyQt QPainter fallback.
+Provides rich visual breakdowns of spending and earning by category using native QPainter.
+Zero external dependencies.
 """
 from PyQt6.QtWidgets import QWidget, QVBoxLayout, QHBoxLayout, QLabel
-from PyQt6.QtGui import QPainter, QColor, QPen, QFont
+from PyQt6.QtGui import QPainter, QColor, QPen, QFont, QBrush
 from PyQt6.QtCore import Qt, QRectF
 from db import queries
 from utils.formatting import format_inr
-from utils.echarts import get_echarts_script_tag
 
-try:
-    from PyQt6.QtWebEngineWidgets import QWebEngineView
-    HAS_WEBENGINE = True
-except ImportError:
-    HAS_WEBENGINE = False
+
+class NativeDonutChart(QWidget):
+    def __init__(self, title: str, colors: list[str]):
+        super().__init__()
+        self.setMinimumHeight(220)
+        self.title = title
+        self.colors = colors
+        self.data_points = []
+        self.total = 0.0
+
+    def set_data(self, data: list[dict]):
+        self.data_points = data
+        self.total = sum(d["amount"] for d in data)
+        self.update()
+
+    def paintEvent(self, event):
+        painter = QPainter(self)
+        painter.setRenderHint(QPainter.RenderHint.Antialiasing)
+
+        # Background
+        painter.fillRect(self.rect(), QColor("#121815"))
+
+        if not self.data_points or self.total <= 0:
+            painter.setPen(QColor("#888888"))
+            painter.setFont(QFont("Segoe UI", 10))
+            painter.drawText(self.rect(), Qt.AlignmentFlag.AlignCenter, f"No data for {self.title.lower()}")
+            return
+
+        # Layout metrics
+        width = self.width()
+        height = self.height()
+        
+        # Donut geometry
+        center_x = width * 0.35
+        center_y = height * 0.5
+        outer_radius = min(width, height) * 0.4
+        inner_radius = outer_radius * 0.6
+        
+        # Draw Arcs
+        start_angle = 90 * 16
+        for i, point in enumerate(self.data_points):
+            span_angle = int(round((point["amount"] / self.total) * 360 * 16))
+            if span_angle == 0:
+                continue
+                
+            color = QColor(self.colors[i % len(self.colors)])
+            
+            # Draw pie slice (thick pen acts as donut arc)
+            pen_width = outer_radius - inner_radius
+            arc_radius = inner_radius + (pen_width / 2)
+            arc_rect = QRectF(center_x - arc_radius, center_y - arc_radius, arc_radius * 2, arc_radius * 2)
+            
+            pen = QPen(color, pen_width)
+            pen.setCapStyle(Qt.PenCapStyle.FlatCap)
+            painter.setPen(pen)
+            painter.drawArc(arc_rect, start_angle, -span_angle)
+            
+            start_angle -= span_angle
+
+        # Draw Center Text
+        painter.setPen(QColor("#FFFFFF"))
+        font = QFont("Segoe UI", 14, QFont.Weight.Bold)
+        painter.setFont(font)
+        total_str = format_inr(self.total)
+        
+        fm = painter.fontMetrics()
+        tw = fm.horizontalAdvance(total_str)
+        th = fm.height()
+        painter.drawText(int(center_x - tw/2), int(center_y + th/3), total_str)
+
+        # Draw Legend
+        legend_x = int(width * 0.65)
+        legend_y_start = int(height * 0.2)
+        
+        painter.setFont(QFont("Segoe UI", 9))
+        for i, point in enumerate(self.data_points):
+            color = QColor(self.colors[i % len(self.colors)])
+            y_pos = legend_y_start + (i * 25)
+            
+            # Swatch
+            painter.setBrush(QBrush(color))
+            painter.setPen(Qt.PenStyle.NoPen)
+            painter.drawRoundedRect(legend_x, y_pos - 10, 12, 12, 3, 3)
+            
+            # Text
+            painter.setPen(QColor("#CCCCCC"))
+            pct = (point["amount"] / self.total) * 100
+            label = f"{point['name']}: ₹{point['amount']:,.0f} ({pct:.1f}%)"
+            
+            label = fm.elidedText(label, Qt.TextElideMode.ElideRight, width - legend_x - 20)
+            painter.drawText(legend_x + 20, y_pos, label)
 
 
 class CategoryPieChartWidget(QWidget):
@@ -24,7 +109,6 @@ class CategoryPieChartWidget(QWidget):
         self.layout.setContentsMargins(0, 0, 0, 0)
         self._month = None
 
-        # Header Legend
         hdr = QHBoxLayout()
         lbl = QLabel("Category Spending Donut")
         lbl.setObjectName("SectionTitle")
@@ -32,14 +116,9 @@ class CategoryPieChartWidget(QWidget):
         hdr.addStretch()
         self.layout.addLayout(hdr)
 
-        if HAS_WEBENGINE:
-            self.web_view = QWebEngineView()
-            self.web_view.setMinimumHeight(220)
-            self.layout.addWidget(self.web_view)
-        else:
-            self.fallback_label = QLabel("Category Breakdown Chart")
-            self.fallback_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.layout.addWidget(self.fallback_label)
+        colors = ['#EF4444', '#F97316', '#F59E0B', '#EC4899', '#8B5CF6', '#6366F1']
+        self.chart = NativeDonutChart("Category Spending", colors)
+        self.layout.addWidget(self.chart)
 
         self.refresh()
 
@@ -48,64 +127,13 @@ class CategoryPieChartWidget(QWidget):
         self.refresh()
 
     def refresh(self):
-        if HAS_WEBENGINE:
-            self._render_echarts()
-
-    def _render_echarts(self):
         breakdown = queries.get_category_spending_breakdown(self._month)
         if not breakdown:
-            empty_html = """
-            <html>
-            <body style="font-family: sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; color: #888; background: #121815;">
-                <div style="text-align: center; font-size:12px;">No category spending data for this selection.</div>
-            </body>
-            </html>
-            """
-            self.web_view.setHtml(empty_html)
+            self.chart.set_data([])
             return
-
-        data_points = [{"name": b["category"], "value": b["amount"]} for b in breakdown[:6]]
-        data_json = str(data_points).replace("'", '"')
-
-        html = f"""
-        <!DOCTYPE html>
-        <html>
-        <head>
-            {get_echarts_script_tag()}
-            <style>
-                body {{ background-color: #121815; margin: 0; color: #FFF; font-family: sans-serif; }}
-                #main {{ width: 100%; height: 210px; }}
-            </style>
-        </head>
-        <body>
-            <div id="main"></div>
-            <script>
-                var chart = echarts.init(document.getElementById('main'), 'dark');
-                var option = {{
-                    backgroundColor: '#121815',
-                    tooltip: {{ trigger: 'item', formatter: '<b>{{b}}</b>: ₹{{c}} ({{d}}%)' }},
-                    legend: {{ orient: 'vertical', right: '5%', top: 'center', textStyle: {{ color: '#CCC', fontSize: 11 }} }},
-                    color: ['#EF4444', '#F97316', '#F59E0B', '#EC4899', '#8B5CF6', '#6366F1'],
-                    series: [
-                        {{
-                            name: 'Category Spending',
-                            type: 'pie',
-                            radius: ['45%', '75%'],
-                            center: ['38%', '50%'],
-                            avoidLabelOverlap: false,
-                            itemStyle: {{ borderRadius: 4, borderColor: '#121815', borderWidth: 2 }},
-                            label: {{ show: false }},
-                            data: {data_json}
-                        }}
-                    ]
-                }};
-                chart.setOption(option);
-                window.onresize = function() {{ chart.resize(); }};
-            </script>
-        </body>
-        </html>
-        """
-        self.web_view.setHtml(html)
+            
+        data = [{"name": b["category"], "amount": b["amount"]} for b in breakdown[:6]]
+        self.chart.set_data(data)
 
 
 class IncomePieChartWidget(QWidget):
@@ -115,7 +143,6 @@ class IncomePieChartWidget(QWidget):
         self.layout.setContentsMargins(0, 0, 0, 0)
         self._month = None
 
-        # Header Legend
         hdr = QHBoxLayout()
         lbl = QLabel("Income Sources Donut")
         lbl.setObjectName("SectionTitle")
@@ -123,14 +150,9 @@ class IncomePieChartWidget(QWidget):
         hdr.addStretch()
         self.layout.addLayout(hdr)
 
-        if HAS_WEBENGINE:
-            self.web_view = QWebEngineView()
-            self.web_view.setMinimumHeight(220)
-            self.layout.addWidget(self.web_view)
-        else:
-            self.fallback_label = QLabel("Income Breakdown Chart")
-            self.fallback_label.setAlignment(Qt.AlignmentFlag.AlignCenter)
-            self.layout.addWidget(self.fallback_label)
+        colors = ['#10B981', '#38BDF8', '#FBBF24', '#818CF8', '#2DD4BF', '#C084FC']
+        self.chart = NativeDonutChart("Income Sources", colors)
+        self.layout.addWidget(self.chart)
 
         self.refresh()
 
@@ -139,61 +161,10 @@ class IncomePieChartWidget(QWidget):
         self.refresh()
 
     def refresh(self):
-        if HAS_WEBENGINE:
-            self._render_echarts()
-
-    def _render_echarts(self):
         breakdown = queries.get_income_breakdown(self._month)
         if not breakdown:
-            empty_html = """
-            <html>
-            <body style="font-family: sans-serif; display: flex; justify-content: center; align-items: center; height: 100vh; color: #888; background: #121815;">
-                <div style="text-align: center; font-size:12px;">No income sources logged for this selection.</div>
-            </body>
-            </html>
-            """
-            self.web_view.setHtml(empty_html)
+            self.chart.set_data([])
             return
-
-        data_points = [{"name": b["category"], "value": b["amount"]} for b in breakdown[:6]]
-        data_json = str(data_points).replace("'", '"')
-
-        html = f"""
-        <!DOCTYPE html>
-        <html>
-        <head>
-            {get_echarts_script_tag()}
-            <style>
-                body {{ background-color: #121815; margin: 0; color: #FFF; font-family: sans-serif; }}
-                #main {{ width: 100%; height: 210px; }}
-            </style>
-        </head>
-        <body>
-            <div id="main"></div>
-            <script>
-                var chart = echarts.init(document.getElementById('main'), 'dark');
-                var option = {{
-                    backgroundColor: '#121815',
-                    tooltip: {{ trigger: 'item', formatter: '<b>{{b}}</b>: ₹{{c}} ({{d}}%)' }},
-                    legend: {{ orient: 'vertical', right: '5%', top: 'center', textStyle: {{ color: '#CCC', fontSize: 11 }} }},
-                    color: ['#10B981', '#38BDF8', '#FBBF24', '#818CF8', '#2DD4BF', '#C084FC'],
-                    series: [
-                        {{
-                            name: 'Income Sources',
-                            type: 'pie',
-                            radius: ['45%', '75%'],
-                            center: ['38%', '50%'],
-                            avoidLabelOverlap: false,
-                            itemStyle: {{ borderRadius: 4, borderColor: '#121815', borderWidth: 2 }},
-                            label: {{ show: false }},
-                            data: {data_json}
-                        }}
-                    ]
-                }};
-                chart.setOption(option);
-                window.onresize = function() {{ chart.resize(); }};
-            </script>
-        </body>
-        </html>
-        """
-        self.web_view.setHtml(html)
+            
+        data = [{"name": b["category"], "amount": b["amount"]} for b in breakdown[:6]]
+        self.chart.set_data(data)

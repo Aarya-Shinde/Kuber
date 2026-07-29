@@ -60,7 +60,7 @@ class BalanceCheckDialog(QDialog):
         if not actual_text:
             self.delta_label.setText("Delta: —")
             self.status_label.setText("Type in your bank/cash statement balance to compare.")
-            self.card.setStyleSheet("background-color: #F8F9FA; padding: 10px; border-radius: 5px;")
+            self.card.setStyleSheet("background-color: #121815; border: 1px solid #1B2620; padding: 10px; border-radius: 5px;")
             return
 
         try:
@@ -68,21 +68,21 @@ class BalanceCheckDialog(QDialog):
         except ValueError:
             self.delta_label.setText("Delta: Invalid number")
             self.status_label.setText("Please enter a valid numerical balance.")
-            self.card.setStyleSheet("background-color: #FFF5F5; padding: 10px; border-radius: 5px;")
+            self.card.setStyleSheet("background-color: #2A0E13; border: 1px solid #4A1B23; padding: 10px; border-radius: 5px;")
             return
 
         res = queries.balance_check(acc_id, actual)
         delta = res["delta"]
 
         if abs(delta) < 0.01:
-            self.delta_label.setText("Delta: <b>₹0.00</b> (Perfect Match!)")
-            self.status_label.setText("✅ Ledger matches your bank statement perfectly.")
-            self.card.setStyleSheet("background-color: #E6FCF5; padding: 10px; border-radius: 5px;")
+            self.delta_label.setText("Delta: <b style='color:#10B981;'>₹0.00</b> (Perfect Match!)")
+            self.status_label.setText("<span style='color:#E5E7EB;'>✅ Ledger matches your bank statement perfectly.</span>")
+            self.card.setStyleSheet("background-color: #0C2318; border: 1px solid #1B3B2B; padding: 10px; border-radius: 5px;")
         elif delta > 0:
-            self.delta_label.setText(f"Delta: <b style='color:#1971C2;'>+₹{delta:,.2f} Surplus</b>")
-            self.status_label.setText("💡 Statement has more funds than logged in Kuber (possible unlogged income or missing transaction).")
-            self.card.setStyleSheet("background-color: #E7F5FF; padding: 10px; border-radius: 5px;")
+            self.delta_label.setText(f"Delta: <b style='color:#38BDF8;'>+₹{delta:,.2f} Surplus</b>")
+            self.status_label.setText("<span style='color:#E5E7EB;'>💡 Statement has more funds than logged in Kuber (possible unlogged income or missing transaction).</span>")
+            self.card.setStyleSheet("background-color: #0A1C2E; border: 1px solid #16324D; padding: 10px; border-radius: 5px;")
         else:
-            self.delta_label.setText(f"Delta: <b style='color:#E03131;'>-₹{abs(delta):,.2f} Discrepancy</b>")
-            self.status_label.setText("⚠️ Statement has less funds than logged in Kuber (possible missing expense or double-entry).")
-            self.card.setStyleSheet("background-color: #FFF5F5; padding: 10px; border-radius: 5px;")
+            self.delta_label.setText(f"Delta: <b style='color:#EF4444;'>-₹{abs(delta):,.2f} Discrepancy</b>")
+            self.status_label.setText("<span style='color:#E5E7EB;'>⚠️ Statement has less funds than logged in Kuber (possible missing expense or double-entry).</span>")
+            self.card.setStyleSheet("background-color: #2A0E13; border: 1px solid #4A1B23; padding: 10px; border-radius: 5px;")

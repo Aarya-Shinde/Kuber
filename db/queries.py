@@ -3,7 +3,7 @@ import json
 import os
 import shutil
 from datetime import date as date_cls, datetime
-from sqlalchemy import func
+from sqlalchemy import func, or_
 from sqlalchemy.orm import joinedload
 from db.init_db import get_session
 from models import Account, AccountType, FinancialEvent, EventType, Allocation, Category, Asset, ShortcutPreset, RecurringBill
@@ -794,7 +794,11 @@ def get_account_balance(account_id: int) -> float:
             FinancialEvent, Allocation.event_id == FinancialEvent.id
         ).filter(
             Allocation.account_id == account_id,
-            FinancialEvent.event_type.in_([EventType.EXPENSE, EventType.TRANSFER, EventType.INVESTMENT])
+            or_(
+                FinancialEvent.event_type == EventType.EXPENSE,
+                FinancialEvent.event_type == EventType.TRANSFER,
+                FinancialEvent.event_type == EventType.INVESTMENT
+            )
         )
         total_outflows = outflows_query.scalar() or 0.0
 
@@ -1072,3 +1076,164 @@ def create_database_backup(backup_dir: str | None = None) -> str:
     backup_file = os.path.join(backup_dir, f"kuber_backup_{timestamp}.sqlite")
     shutil.copy2(db_file, backup_file)
     return backup_file
+
+
+def import_ledger_data(events: list[dict]) -> tuple[int, int]:
+    session = get_session()
+    imported_count = 0
+    skipped_count = 0
+    
+    try:
+        accounts_cache = {a.name.lower(): a.id for a in session.query(Account).all()}
+        categories_cache = {c.name.lower(): c.id for c in session.query(Category).all()}
+        assets_cache = {a.name.lower(): a.id for a in session.query(Asset).all()}
+        
+        def get_acc_id(name: str):
+            if not name: return None
+            key = name.lower()
+            if key not in accounts_cache:
+                new_acc = Account(name=name, type=AccountType.BANK.value, initial_balance=0.0)
+                session.add(new_acc)
+                session.flush()
+                accounts_cache[key] = new_acc.id
+            return accounts_cache[key]
+
+        def get_cat_id(name: str):
+            if not name: return None
+            if str(name).startswith("Split ("): return None
+            key = name.lower()
+            if key not in categories_cache:
+                new_cat = Category(name=name)
+                session.add(new_cat)
+                session.flush()
+                categories_cache[key] = new_cat.id
+            return categories_cache[key]
+
+        def get_asset_id(name: str):
+            if not name: return None
+            key = name.lower()
+            if key not in assets_cache:
+                new_asset = Asset(name=name, type="Other", purchase_value=0.0, current_value=0.0, purchase_date=date_cls.today())
+                session.add(new_asset)
+                session.flush()
+                assets_cache[key] = new_asset.id
+            return assets_cache[key]
+
+        for e in events:
+            raw_type = str(e.get("type", "")).strip()
+            try:
+                ev_type = EventType(raw_type)
+            except ValueError:
+                skipped_count += 1
+                continue
+                
+            raw_date = e.get("date", "")
+            try:
+                ev_date = datetime.strptime(str(raw_date).strip(), "%Y-%m-%d").date()
+            except ValueError:
+                skipped_count += 1
+                continue
+                
+            try:
+                amount = float(e.get("amount", 0.0))
+            except (ValueError, TypeError):
+                skipped_count += 1
+                continue
+
+            if amount <= 0:
+                skipped_count += 1
+                continue
+
+            acc_name = e.get("account")
+            to_acc_name = e.get("to_account")
+            cat_name = e.get("category")
+            asset_name = e.get("asset")
+
+            if "csv_dest" in e:
+                dest = e["csv_dest"]
+                if ev_type == EventType.TRANSFER:
+                    to_acc_name = dest
+                elif ev_type == EventType.INVESTMENT:
+                    asset_name = dest
+                else:
+                    cat_name = dest
+            
+            if acc_name == "Bank Account [REDACTED]":
+                skipped_count += 1
+                continue
+
+            acc_id = get_acc_id(acc_name)
+            to_acc_id = get_acc_id(to_acc_name) if ev_type == EventType.TRANSFER else None
+            cat_id = get_cat_id(cat_name) if ev_type not in (EventType.TRANSFER, EventType.INVESTMENT) else None
+            asset_id = get_asset_id(asset_name) if ev_type == EventType.INVESTMENT else None
+
+            if not acc_id:
+                skipped_count += 1
+                continue
+
+            merchant = str(e.get("merchant", "")).strip()
+            notes = str(e.get("notes", "")).strip()
+            tags = str(e.get("tags", "")).strip()
+            
+            new_ev = FinancialEvent(
+                date=ev_date,
+                event_type=ev_type,
+                amount=amount,
+                merchant_name=merchant or None,
+                notes=notes or None,
+                tags=tags or None
+            )
+            session.add(new_ev)
+            session.flush()
+
+            alloc = Allocation(
+                event_id=new_ev.id,
+                account_id=acc_id,
+                to_account_id=to_acc_id,
+                category_id=cat_id,
+                asset_id=asset_id,
+                amount=amount
+            )
+            session.add(alloc)
+
+            if ev_type == EventType.INVESTMENT and asset_id:
+                target_asset = session.get(Asset, asset_id)
+                if target_asset:
+                    target_asset.purchase_value += amount
+                    target_asset.current_value += amount
+
+            imported_count += 1
+        
+        session.commit()
+        return imported_count, skipped_count
+    except Exception as ex:
+        session.rollback()
+        raise ex
+    finally:
+        session.close()
+
+
+def import_ledger_from_json(filepath: str) -> tuple[int, int]:
+    with open(filepath, "r", encoding="utf-8") as f:
+        data = json.load(f)
+    if not isinstance(data, list):
+        raise ValueError("JSON file does not contain a list of transactions.")
+    return import_ledger_data(data)
+
+
+def import_ledger_from_csv(filepath: str) -> tuple[int, int]:
+    events = []
+    with open(filepath, "r", encoding="utf-8-sig") as f:
+        reader = csv.DictReader(f)
+        for row in reader:
+            events.append({
+                "date": row.get("Date"),
+                "type": row.get("Type"),
+                "amount": row.get("Amount (INR)"),
+                "account": row.get("Account / From"),
+                "csv_dest": row.get("Category / Destination / Asset"),
+                "merchant": row.get("Merchant"),
+                "notes": row.get("Notes"),
+                "tags": row.get("Tags")
+            })
+    return import_ledger_data(events)

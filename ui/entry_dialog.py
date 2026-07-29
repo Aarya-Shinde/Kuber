@@ -194,7 +194,7 @@ class TransactionEntryDialog(QDialog):
                     amt_edit.setText(str(alloc.get("amount", 0.0)))
         else:
             self.tabs.setCurrentIndex(1)  # Mode 2: Normal Entry
-            ev_type = event_data.get("type", "Expense")
+            ev_type = event_data.get("event_type", "Expense")
             idx = self.n_type_combo.findText(ev_type)
             if idx >= 0:
                 self.n_type_combo.setCurrentIndex(idx)

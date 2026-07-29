@@ -18,7 +18,7 @@ class BucketStackWidget(QWidget):
         
         self.current_lbl = QLabel(self)
         self.current_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
-        self.current_lbl.setStyleSheet("background-color: rgba(14, 20, 17, 0.85); border: 1px solid #1B2620; border-radius: 8px; padding: 6px; color: #FFF; font-family: 'Segoe UI', sans-serif;")
+        self.current_lbl.setStyleSheet("background-color: rgba(14, 20, 17, 0.85); border: 1px solid #1B2620; border-radius: 8px; padding: 6px; color: #FFF; font-family: 'Segoe UI', system-ui, -apple-system, sans-serif;")
         
         self.initial_lbl = QLabel(self)
         self.initial_lbl.setText(f"<b>{format_inr(self.initial_balance)}</b><br><span style='font-size:8px; color:#666; letter-spacing:1px;'>INITIAL</span>")
@@ -42,7 +42,7 @@ class BucketStackWidget(QWidget):
         self._current_anim_val = ease_out * self._target_balance
 
         if self._target_balance < 0:
-            self.current_lbl.setText(f"<b>{format_inr(abs(self._current_anim_val))}</b><br><span style='font-size:9px; color:#FA5252; letter-spacing:1px;'>CURRENT</span>")
+            self.current_lbl.setText(f"<b>{format_inr(self._current_anim_val)}</b><br><span style='font-size:9px; color:#FA5252; letter-spacing:1px;'>CURRENT</span>")
         else:
             self.current_lbl.setText(f"<b>{format_inr(self._current_anim_val)}</b><br><span style='font-size:9px; color:#20C997; letter-spacing:1px;'>CURRENT</span>")
             
