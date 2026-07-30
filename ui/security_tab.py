@@ -196,8 +196,17 @@ class SecurityTab(QWidget):
         self.diag_text.setStyleSheet("font-size: 13px; color: #34D399; font-family: Consolas, monospace;")
         diag_layout.addWidget(self.diag_text)
         sec4_layout.addWidget(self.diag_output)
-
         content_layout.addWidget(sec4)
+
+        # ---------------------------------------------------------
+        # FOOTER: App Version
+        # ---------------------------------------------------------
+        from utils.updater import APP_VERSION
+        version_lbl = QLabel(f"Kuber App Version: v{APP_VERSION}")
+        version_lbl.setStyleSheet("font-size: 11px; color: #555; margin-top: 20px;")
+        version_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        content_layout.addWidget(version_lbl)
+
         content_layout.addStretch()
 
         scroll.setWidget(content)

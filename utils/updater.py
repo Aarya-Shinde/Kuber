@@ -11,7 +11,7 @@ from PyQt6.QtCore import QThread, pyqtSignal, QObject
 from PyQt6.QtWidgets import QMessageBox, QProgressDialog, QApplication
 
 # Current Application Version
-APP_VERSION = "1.0.0"
+APP_VERSION = "1.0.1"
 
 # Remote update manifest URL (can point to GitHub Raw or Kuber Website downloads)
 UPDATE_MANIFEST_URL = "https://raw.githubusercontent.com/Aarya-Shinde/Kuber/main/Kuber%20Website/downloads/latest.json"
