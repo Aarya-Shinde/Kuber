@@ -255,9 +255,25 @@ $excludeList = @("kuber.db", "kuber.db-journal", "security_config.json", "update
 $stagingDir = Join-Path "{temp_dir}" "staging"
 Expand-Archive -Path "{package_path}" -DestinationPath $stagingDir -Force
 
+# Detect if the zip contains a single wrapper directory (e.g. GitHub source zip)
+$sourceDir = $stagingDir
+$rootItems = Get-ChildItem -Path $stagingDir
+if ($rootItems.Count -eq 1 -and $rootItems[0].PSIsContainer) {{
+    $sourceDir = $rootItems[0].FullName
+}}
+
+# Clean old source folders to prevent ghost files
+$foldersToClean = @("ui", "db", "utils", "assets")
+foreach ($folder in $foldersToClean) {{
+    $targetFolder = Join-Path "{app_dir}" $folder
+    if (Test-Path $targetFolder) {{
+        Remove-Item -Path $targetFolder -Recurse -Force
+    }}
+}}
+
 # Copy updated files over, preserving user data
-Get-ChildItem -Path $stagingDir -Recurse | ForEach-Object {{
-    $relPath = $_.FullName.Substring($stagingDir.Length + 1)
+Get-ChildItem -Path $sourceDir -Recurse | ForEach-Object {{
+    $relPath = $_.FullName.Substring($sourceDir.Length + 1)
     $targetPath = Join-Path "{app_dir}" $relPath
     
     # Check if item is in exclude list
@@ -268,7 +284,7 @@ Get-ChildItem -Path $stagingDir -Recurse | ForEach-Object {{
     
     if (-not $shouldExclude) {{
         if ($_.PSIsContainer) {{
-            if (-not (Test-Path $targetPath)) {{ New-Item -ItemType Directory -Path $targetPath | Out-Null }}
+            if (-not (Test-Path $targetPath)) {{ New-Item -ItemType Directory -Path $targetPath -Force | Out-Null }}
         }} else {{
             Copy-Item -Path $_.FullName -Destination $targetPath -Force
         }}
