@@ -1,6 +1,6 @@
 # KUBER — Comprehensive Project Documentation & Technical Reference
 
-**Kuber** is an enterprise-grade, offline-first, privacy-focused personal wealth management and double-entry accounting suite built for Windows desktop. Designed to provide speed, clarity, and total data sovereignty without third-party cloud servers, monthly subscription fees, or data telemetry, Kuber combines rigorous financial engineering (double-entry bookkeeping, XIRR asset valuation, Indian Numerical Formatting) with a state-of-the-art desktop user interface and an interactive web distribution portal.
+**Kuber** is an enterprise-grade, offline, privacy-focused personal wealth management and double-entry accounting suite built for Windows desktop. Designed to provide speed, clarity, and total data sovereignty without third-party cloud servers, monthly subscription fees, or data telemetry, Kuber combines rigorous financial engineering (double-entry bookkeeping, XIRR asset valuation, Indian Numerical Formatting) with a state-of-the-art desktop user interface and an interactive web distribution portal.
 
 ---
 

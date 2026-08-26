@@ -8,7 +8,7 @@
 [![Database](https://img.shields.io/badge/database-SQLite%20%2B%20SQLCipher-003B57?style=for-the-badge&logo=sqlite&logoColor=white)](https://sqlite.org)
 [![Security](https://img.shields.io/badge/security-Offline%20First%20%7C%20256--Bit-F59E0B?style=for-the-badge)](https://github.com/Aarya-Shinde/Kuber)
 
-**Kuber** is an enterprise-grade, offline-first, privacy-focused personal wealth management and double-entry accounting desktop suite for Windows. Designed to provide speed, clarity, and total data sovereignty without third-party cloud servers, monthly subscription fees, or data telemetry, Kuber combines rigorous financial engineering with a state-of-the-art desktop user interface and an interactive web distribution portal.
+**Kuber** is an enterprise-grade, offline, privacy-focused personal wealth management and double-entry accounting desktop suite for Windows. Designed to provide speed, clarity, and total data sovereignty without third-party cloud servers, monthly subscription fees, or data telemetry, Kuber combines rigorous financial engineering with a state-of-the-art desktop user interface and an interactive web distribution portal.
 
 ---
 

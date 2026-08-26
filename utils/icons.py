@@ -146,6 +146,25 @@ def get_security_icon(color: str = "#00D876") -> QIcon:
     return QIcon(pixmap)
 
 
+def get_privacy_icon(color: str = "#8892B0") -> QIcon:
+    pixmap, painter = _create_canvas()
+    painter.setPen(QPen(QColor(color), 1.8))
+    painter.setBrush(Qt.BrushStyle.NoBrush)
+    # Eye contour
+    from PyQt6.QtGui import QPainterPath
+    path = QPainterPath()
+    path.moveTo(3, 12)
+    path.quadTo(12, 4, 21, 12)
+    path.quadTo(12, 20, 3, 12)
+    painter.drawPath(path)
+    # Pupil
+    painter.setBrush(QBrush(QColor(color)))
+    painter.setPen(Qt.PenStyle.NoPen)
+    painter.drawEllipse(QPointF(12, 12), 2.5, 2.5)
+    painter.end()
+    return QIcon(pixmap)
+
+
 def get_app_icon() -> QIcon:
     """Returns the Kuber application icon from images/icon.png or icon.ico."""
     base_dir = getattr(sys, '_MEIPASS', os.path.dirname(os.path.dirname(os.path.abspath(__file__))))

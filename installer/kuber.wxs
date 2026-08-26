@@ -26,14 +26,14 @@
             <Component Id="ApplicationShortcuts" Guid="D2A1C3E4-8B7F-4E9D-A1B2-C3D4E5F6A7B8">
                 <Shortcut Id="ApplicationStartMenuShortcut" 
                           Name="Kuber" 
-                          Description="Offline-First Personal Wealth Management Suite"
+                          Description="Kuber"
                           Target="[INSTALLFOLDER]Kuber.exe" 
                           WorkingDirectory="INSTALLFOLDER"
                           Icon="KuberIcon.ico" />
                 <Shortcut Id="ApplicationDesktopShortcut"
                           Directory="DesktopFolder"
                           Name="Kuber"
-                          Description="Offline-First Personal Wealth Management Suite"
+                          Description="Kuber"
                           Target="[INSTALLFOLDER]Kuber.exe"
                           WorkingDirectory="INSTALLFOLDER"
                           Icon="KuberIcon.ico" />
