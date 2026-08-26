@@ -32,7 +32,7 @@ QTabBar::tab {
     margin-right: 4px;
     border-radius: 6px;
     font-weight: bold;
-    font-size: 12px;
+    font-size: 13px;
 }
 
 QTabBar::tab:selected {
@@ -54,7 +54,7 @@ QTabBar::tab:west {
     margin-bottom: 4px;
     border-radius: 6px;
     font-weight: bold;
-    font-size: 12px;
+    font-size: 13px;
     min-width: 125px;
     text-align: left;
 }

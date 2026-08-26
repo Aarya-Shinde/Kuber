@@ -84,10 +84,21 @@ class _MonthlyBarNativeCanvas(QWidget):
             painter.setBrush(QColor(16, 185, 129))
             painter.setPen(Qt.PenStyle.NoPen)
             painter.drawRoundedRect(int(x), int(padding_top + chart_h - inc_h), int(bar_w), int(inc_h), 3, 3)
+            
+            val_text_inc = format_inr(m["income"], include_symbol=False)
+            painter.setPen(QColor("#AAAAAA"))
+            painter.setFont(QFont("Segoe UI", 7))
+            painter.drawText(int(x - 5), int(padding_top + chart_h - inc_h - 5), val_text_inc)
 
             # Expense bar
             painter.setBrush(QColor(239, 68, 68))
+            painter.setPen(Qt.PenStyle.NoPen)
             painter.drawRoundedRect(int(x + bar_w + 4), int(padding_top + chart_h - exp_h), int(bar_w), int(exp_h), 3, 3)
+            
+            val_text_exp = format_inr(m["expense"], include_symbol=False)
+            painter.setPen(QColor("#AAAAAA"))
+            painter.setFont(QFont("Segoe UI", 7))
+            painter.drawText(int(x + bar_w + 4 - 5), int(padding_top + chart_h - exp_h - 5), val_text_exp)
 
             painter.setPen(QColor("#AAAAAA"))
             painter.setFont(QFont("Segoe UI", 8))

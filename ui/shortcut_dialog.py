@@ -5,9 +5,10 @@ from db import queries
 
 
 class AddShortcutPresetDialog(QDialog):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, preset: dict = None):
         super().__init__(parent)
-        self.setWindowTitle("Add Favorite Quick Shortcut")
+        self.preset = preset
+        self.setWindowTitle("Edit Shortcut" if preset else "Add Shortcut")
         self.setMinimumWidth(320)
 
         self.name_edit = QLineEdit()
@@ -30,6 +31,20 @@ class AddShortcutPresetDialog(QDialog):
         for cat in self.categories:
             indent = "  " * cat["depth"]
             self.category_combo.addItem(f"{indent}{cat['name']}", cat["id"])
+
+        if self.preset:
+            self.name_edit.setText(self.preset["name"])
+            self.icon_edit.setText(self.preset.get("icon", ""))
+            if self.preset.get("default_amount"):
+                self.amount_edit.setText(str(self.preset["default_amount"]))
+            
+            idx = self.account_combo.findData(self.preset["account_id"])
+            if idx >= 0:
+                self.account_combo.setCurrentIndex(idx)
+            
+            idx = self.category_combo.findData(self.preset["category_id"])
+            if idx >= 0:
+                self.category_combo.setCurrentIndex(idx)
 
         form = QFormLayout(self)
         form.addRow("Name", self.name_edit)
@@ -67,5 +82,8 @@ class AddShortcutPresetDialog(QDialog):
                 QMessageBox.warning(self, "Invalid amount", "Enter a numeric default amount.")
                 return
 
-        queries.add_shortcut_preset(name, icon, acc_id, cat_id, default_amount)
+        if self.preset:
+            queries.update_shortcut_preset(self.preset["id"], name, icon, acc_id, cat_id, default_amount)
+        else:
+            queries.add_shortcut_preset(name, icon, acc_id, cat_id, default_amount)
         self.accept()

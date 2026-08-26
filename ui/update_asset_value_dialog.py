@@ -37,6 +37,76 @@ class UpdateAssetValueDialog(QDialog):
         self.accept()
 
 
+class EditAssetDialog(QDialog):
+    def __init__(self, asset, parent=None):
+        super().__init__(parent)
+        self.asset = asset
+        self.setWindowTitle(f"Edit Asset — {asset.name}")
+        self.setMinimumWidth(380)
+
+        layout = QVBoxLayout(self)
+        layout.setSpacing(12)
+
+        form = QFormLayout()
+        form.setSpacing(10)
+
+        self.name_edit = QLineEdit(asset.name)
+
+        self.type_combo = QComboBox()
+        types = ["Mutual Fund", "Fixed Deposit", "Stocks / Equity", "Gold / Precious Metals", "Real Estate", "Crypto", "Other"]
+        for t in types:
+            self.type_combo.addItem(t)
+        if asset.type in types:
+            self.type_combo.setCurrentText(asset.type)
+        else:
+            self.type_combo.addItem(asset.type)
+            self.type_combo.setCurrentText(asset.type)
+
+        self.purchase_edit = QLineEdit(str(asset.purchase_value))
+        self.current_edit = QLineEdit(str(asset.current_value))
+
+        form.addRow("Asset Name:", self.name_edit)
+        form.addRow("Asset Type:", self.type_combo)
+        form.addRow("Invested Cost (₹):", self.purchase_edit)
+        form.addRow("Current Value (₹):", self.current_edit)
+
+        layout.addLayout(form)
+
+        btn_box = QHBoxLayout()
+        cancel_btn = QPushButton("Cancel")
+        cancel_btn.setObjectName("QuietButton")
+        cancel_btn.clicked.connect(self.reject)
+
+        save_btn = QPushButton("Save Changes")
+        save_btn.setObjectName("PrimaryButton")
+        save_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        save_btn.clicked.connect(self._on_save)
+
+        btn_box.addStretch()
+        btn_box.addWidget(cancel_btn)
+        btn_box.addWidget(save_btn)
+        layout.addLayout(btn_box)
+
+    def _on_save(self):
+        name = self.name_edit.text().strip()
+        if not name:
+            QMessageBox.warning(self, "Invalid Name", "Asset name cannot be empty.")
+            return
+
+        try:
+            purchase_val = float(self.purchase_edit.text().strip())
+            current_val = float(self.current_edit.text().strip())
+            if purchase_val < 0 or current_val < 0:
+                raise ValueError
+        except ValueError:
+            QMessageBox.warning(self, "Invalid Amount", "Enter valid non-negative numeric amounts.")
+            return
+
+        asset_type = self.type_combo.currentText()
+        queries.update_asset_details(self.asset.id, name, asset_type, purchase_val, current_val)
+        self.accept()
+
+
 class SellAssetDialog(QDialog):
     def __init__(self, asset, parent=None):
         super().__init__(parent)
@@ -105,25 +175,23 @@ class SellAssetDialog(QDialog):
         account_id = self.account_combo.currentData()
         notes = self.notes_edit.text().strip()
 
-        # 1. Create Income transaction in Ledger depositing proceeds into selected account
-        queries.add_detailed_event(
+        # Execute smart liquidation separating principal return from net profit income
+        res = queries.liquidate_asset(
+            asset_id=self.asset.id,
             account_id=account_id,
-            event_date=date.today(),
-            event_type=EventType.INCOME,
-            total_amount=sale_amount,
-            merchant_name=f"Asset Liquidation ({self.asset.type})",
-            notes=notes,
-            allocations_list=[{
-                "account_id": account_id,
-                "amount": sale_amount
-            }]
+            sale_amount=sale_amount,
+            notes=notes
         )
 
-        # 2. Liquidate / close the asset by deleting it from active portfolio
-        queries.delete_asset(self.asset.id)
+        principal = res["principal_returned"]
+        gain = res["net_gain"]
+
+        gain_info = f"\n• Net Profit Earned (Income): ₹{gain:,.2f}" if gain > 0 else ""
 
         QMessageBox.information(
             self, "Asset Sold & Liquidated",
-            f"Successfully deposited ₹{sale_amount:,.2f} into your account and liquidated '{self.asset.name}' from active assets."
+            f"Successfully liquidated '{self.asset.name}' and deposited ₹{sale_amount:,.2f} into your account.\n\n"
+            f"Breakdown:\n"
+            f"• Principal Returned (Transfer): ₹{principal:,.2f}{gain_info}"
         )
         self.accept()

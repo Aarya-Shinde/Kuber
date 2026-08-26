@@ -1,8 +1,8 @@
 from PyQt6.QtWidgets import (
     QWidget, QVBoxLayout, QHBoxLayout, QLabel, QFrame, QScrollArea, QPushButton,
-    QProgressBar, QComboBox, QGridLayout
+    QProgressBar, QComboBox, QGridLayout, QMenu
 )
-from PyQt6.QtCore import Qt
+from PyQt6.QtCore import Qt, QPoint
 from db import queries
 from ui.sankey_widget import SankeyWidget
 from ui.stock_chart_widget import StockChartWidget
@@ -274,27 +274,68 @@ class DashboardTab(QWidget):
                 status_str = f"<span style='color:#CCCCCC;'>Due in {days} days ({b['due_date']})</span>"
 
             info_lbl = QLabel(f"<b>{b['name']}</b> &nbsp;—&nbsp; <b style='color:#10B981;'>{format_inr(b['amount'])}</b> &nbsp;|&nbsp; {status_str}")
+            info_lbl.setTextFormat(Qt.TextFormat.RichText)
 
             pay_btn = QPushButton("Confirm Paid")
             pay_btn.setFixedWidth(100)
             pay_btn.setObjectName("PrimaryButton")
             pay_btn.clicked.connect(lambda _, bill_id=b["id"]: self._on_confirm_pay(bill_id))
 
-            del_btn = QPushButton("✕")
-            del_btn.setObjectName("DangerButton")
-            del_btn.setFixedWidth(28)
-            del_btn.setToolTip("Delete this recurring bill")
-            del_btn.clicked.connect(lambda _, bill_id=b["id"]: self._on_delete_bill(bill_id))
+            # ⋮ overflow menu — Edit / Delete
+            overflow_btn = QPushButton("⋮")
+            overflow_btn.setFixedSize(28, 28)
+            overflow_btn.setToolTip("More options")
+            overflow_btn.setStyleSheet(
+                "QPushButton { background-color: #141A17; color: #8892B0; border: 1px solid #23342B;"
+                " border-radius: 6px; font-size: 16px; font-weight: bold; padding: 0; }"
+                "QPushButton:hover { background-color: #1A2620; color: #FFFFFF; border-color: #10B981; }"
+            )
+
+            def _open_overflow(checked=False, _bid=b["id"], _btn=overflow_btn):
+                menu = QMenu(self)
+                menu.setStyleSheet("""
+                    QMenu {
+                        background-color: #141A17;
+                        border: 1px solid #23342B;
+                        border-radius: 6px;
+                        padding: 4px 0;
+                        color: #E5E7EB;
+                        font-size: 13px;
+                    }
+                    QMenu::item { padding: 8px 18px; }
+                    QMenu::item:selected { background-color: #1A2620; color: #FFFFFF; }
+                """)
+                edit_action = menu.addAction("Edit details")
+                menu.addSeparator()
+                del_action = menu.addAction("Delete subscription")
+                del_action.setEnabled(True)
+                # Red tint for destructive action
+                font = del_action.font()
+                del_action.setData("danger")
+
+                pos = _btn.mapToGlobal(QPoint(0, _btn.height()))
+                chosen = menu.exec(pos)
+                if chosen == edit_action:
+                    self._on_edit_bill(_bid)
+                elif chosen == del_action:
+                    self._on_delete_bill(_bid)
+
+            overflow_btn.clicked.connect(_open_overflow)
 
             row.addWidget(info_lbl)
             row.addStretch()
             row.addWidget(pay_btn)
-            row.addWidget(del_btn)
+            row.addWidget(overflow_btn)
             self.radar_layout.addLayout(row)
 
     def _on_confirm_pay(self, bill_id: int):
         queries.confirm_pay_bill(bill_id)
         self.refresh()
+
+    def _on_edit_bill(self, bill_id: int):
+        dialog = AddRecurringBillDialog(self, bill_id=bill_id)
+        if dialog.exec():
+            self.refresh()
 
     def _on_delete_bill(self, bill_id: int):
         queries.delete_recurring_bill(bill_id)

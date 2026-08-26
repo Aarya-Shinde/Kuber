@@ -21,6 +21,12 @@ def init_db():
             with engine.begin() as conn:
                 conn.execute(text("ALTER TABLE financial_events ADD COLUMN tags VARCHAR;"))
 
+    if "assets" in inspector.get_table_names():
+        asset_cols = [c["name"] for c in inspector.get_columns("assets")]
+        if "is_liquidated" not in asset_cols:
+            with engine.begin() as conn:
+                conn.execute(text("ALTER TABLE assets ADD COLUMN is_liquidated BOOLEAN DEFAULT 0;"))
+
 
 def get_session():
     return SessionLocal()

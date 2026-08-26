@@ -53,15 +53,15 @@ class SecurityTab(QWidget):
         stats_layout.setSpacing(14)
 
         # Card 1: PIN Lock
-        pin_card, self.stat_pin_val, self.stat_pin_sub = self._create_stat_card("PIN Lock Status")
+        pin_card, self.stat_pin_val, self.stat_pin_sub = self._create_stat_card("PIN")
         stats_layout.addWidget(pin_card, stretch=1)
 
         # Card 2: Privacy Mode
-        priv_card, self.stat_priv_val, self.stat_priv_sub = self._create_stat_card("Default Privacy Mode")
+        priv_card, self.stat_priv_val, self.stat_priv_sub = self._create_stat_card("Privacy")
         stats_layout.addWidget(priv_card, stretch=1)
 
         # Card 3: Vault Backups
-        back_card, self.stat_back_val, self.stat_back_sub = self._create_stat_card("Encrypted Backups")
+        back_card, self.stat_back_val, self.stat_back_sub = self._create_stat_card("Backups")
         stats_layout.addWidget(back_card, stretch=1)
 
         content_layout.addLayout(stats_layout)
@@ -82,7 +82,7 @@ class SecurityTab(QWidget):
         pin_row.addWidget(pin_lbl)
         pin_row.addStretch()
 
-        self.set_pin_btn = QPushButton("Configure Security PIN")
+        self.set_pin_btn = QPushButton("Set Security PIN")
         self.set_pin_btn.setObjectName("GoldButton")
         self.set_pin_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.set_pin_btn.clicked.connect(self._on_configure_pin)

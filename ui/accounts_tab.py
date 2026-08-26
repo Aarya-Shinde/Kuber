@@ -251,14 +251,14 @@ class AccountBucketCard(QFrame):
             }
         """)
         
-        action_reconcile = menu.addAction("⚖️ Reconcile Balance")
-        action_edit = menu.addAction("✏️ Edit Details (Soon)")
+        action_reconcile = menu.addAction("Reconcile Balance")
+        action_edit = menu.addAction("Edit Details")
         menu.addSeparator()
         
         if self.account.is_archived:
-            action_archive = menu.addAction("📦 Unarchive Account")
+            action_archive = menu.addAction("Unarchive Account")
         else:
-            action_archive = menu.addAction("📦 Archive Account")
+            action_archive = menu.addAction("Archive Account")
             
         chosen = menu.exec(self.mapToGlobal(QPoint(0, 24)))
         

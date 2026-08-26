@@ -5,9 +5,9 @@ Left Sidebar:   [Dashboard | Ledger | Calendar | Accounts | Categories | Assets]
 """
 from PyQt6.QtWidgets import (
     QMainWindow, QStackedWidget, QListWidget, QListWidgetItem, QWidget,
-    QVBoxLayout, QLabel, QPushButton, QHBoxLayout, QFrame
+    QVBoxLayout, QLabel, QPushButton, QHBoxLayout, QFrame, QSizePolicy
 )
-from PyQt6.QtGui import QKeySequence, QShortcut
+from PyQt6.QtGui import QKeySequence, QShortcut, QPixmap
 from PyQt6.QtCore import Qt, QSize
 
 from ui.accounts_tab import AccountsTab
@@ -66,8 +66,11 @@ class MainWindow(QMainWindow):
         self.update_btn.clicked.connect(self._on_update_clicked)
         header_layout.addWidget(self.update_btn)
 
-        self.privacy_btn = QPushButton("Privacy: ON" if self.is_privacy_mode else "Privacy: OFF")
+        self.privacy_btn = QPushButton()
+        self.privacy_btn.setFixedSize(36, 36)
         self.privacy_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.privacy_btn.setIconSize(QSize(20, 20))
+        self.privacy_btn.setToolTip("Privacy Mode — masks all balances. Click to toggle.")
         self._update_privacy_btn_style()
         self.privacy_btn.clicked.connect(self._toggle_privacy_mode)
         header_layout.addWidget(self.privacy_btn)
@@ -85,17 +88,30 @@ class MainWindow(QMainWindow):
         content_h_layout.setContentsMargins(0, 0, 0, 0)
         content_h_layout.setSpacing(0)
 
+        # ── Sidebar Container (list + bottom brand icon) ──────────────
+        sidebar_container = QWidget()
+        sidebar_container.setFixedWidth(200)
+        sidebar_container.setObjectName("SidebarContainer")
+        sidebar_container.setStyleSheet("""
+            QWidget#SidebarContainer {
+                background-color: #0E1310;
+                border-right: 1px solid #1A241E;
+            }
+        """)
+        sidebar_vbox = QVBoxLayout(sidebar_container)
+        sidebar_vbox.setContentsMargins(0, 0, 0, 0)
+        sidebar_vbox.setSpacing(0)
+
         # Left Sidebar (QListWidget with normal horizontal text)
         self.sidebar_list = QListWidget()
-        self.sidebar_list.setFixedWidth(200)
         self.sidebar_list.setIconSize(QSize(20, 20))
         self.sidebar_list.setObjectName("SidebarList")
-        self.sidebar_list.setFocusPolicy(Qt.FocusPolicy.NoFocus)  # Removes white dotted focus outline
+        self.sidebar_list.setFocusPolicy(Qt.FocusPolicy.NoFocus)
+        self.sidebar_list.setSizePolicy(QSizePolicy.Policy.Expanding, QSizePolicy.Policy.Expanding)
         self.sidebar_list.setStyleSheet("""
             QListWidget#SidebarList {
-                background-color: #0E1310;
+                background-color: transparent;
                 border: none;
-                border-right: 1px solid #1A241E;
                 border-radius: 0px;
                 padding: 12px 8px;
                 outline: none;
@@ -122,6 +138,36 @@ class MainWindow(QMainWindow):
                 outline: none;
             }
         """)
+        sidebar_vbox.addWidget(self.sidebar_list)
+
+        # Bottom brand icon
+        sidebar_footer = QWidget()
+        sidebar_footer.setObjectName("SidebarFooter")
+        sidebar_footer.setStyleSheet("""
+            QWidget#SidebarFooter {
+                background-color: transparent;
+                border-top: 1px solid #1A241E;
+            }
+        """)
+        footer_layout = QVBoxLayout(sidebar_footer)
+        footer_layout.setContentsMargins(0, 12, 0, 12)
+        footer_layout.setAlignment(Qt.AlignmentFlag.AlignCenter)
+
+        app_icon_lbl = QLabel()
+        app_icon = icons.get_app_icon()
+        if not app_icon.isNull():
+            app_icon_lbl.setPixmap(app_icon.pixmap(QSize(44, 44)))
+        else:
+            # Fallback: draw the emerald "K" monogram
+            pix = QPixmap(44, 44)
+            pix.fill(Qt.GlobalColor.transparent)
+            app_icon_lbl.setPixmap(pix)
+            app_icon_lbl.setText("K")
+            app_icon_lbl.setStyleSheet("font-size: 24px; font-weight: bold; color: #10B981;")
+        app_icon_lbl.setAlignment(Qt.AlignmentFlag.AlignCenter)
+        footer_layout.addWidget(app_icon_lbl)
+
+        sidebar_vbox.addWidget(sidebar_footer)
 
         # Stacked Views Container
         self.stacked_widget = QStackedWidget()
@@ -170,7 +216,7 @@ class MainWindow(QMainWindow):
         self.sidebar_list.currentRowChanged.connect(self._on_sidebar_changed)
         self.sidebar_list.setCurrentRow(0)
 
-        content_h_layout.addWidget(self.sidebar_list)
+        content_h_layout.addWidget(sidebar_container)
         content_h_layout.addWidget(self.stacked_widget, stretch=1)
 
         main_v_layout.addLayout(content_h_layout)
@@ -319,11 +365,18 @@ class MainWindow(QMainWindow):
 
     def _update_privacy_btn_style(self):
         if self.is_privacy_mode:
-            self.privacy_btn.setText("Privacy: ON")
-            self.privacy_btn.setStyleSheet("background-color: #F59E0B; color: #000000; font-weight: bold; border: none; padding: 6px 12px; border-radius: 6px;")
+            self.privacy_btn.setIcon(icons.get_privacy_icon("#000000"))
+            self.privacy_btn.setStyleSheet(
+                "background-color: #F59E0B; border: none; border-radius: 6px;"
+            )
+            self.privacy_btn.setToolTip("Privacy Mode ON — balances are masked. Click to disable.")
         else:
-            self.privacy_btn.setText("Privacy: OFF")
-            self.privacy_btn.setStyleSheet("background-color: #141A17; color: #8892B0; border: 1px solid #23342B; font-weight: bold; padding: 6px 12px; border-radius: 6px;")
+            self.privacy_btn.setIcon(icons.get_privacy_icon("#8892B0"))
+            self.privacy_btn.setStyleSheet(
+                "background-color: #141A17; color: #8892B0; "
+                "border: 1px solid #23342B; border-radius: 6px;"
+            )
+            self.privacy_btn.setToolTip("Privacy Mode OFF — click to mask all balances.")
 
     def _toggle_privacy_mode(self):
         self.set_privacy_mode(not self.is_privacy_mode)

@@ -6,9 +6,11 @@ from models import EventType
 
 
 class AddRecurringBillDialog(QDialog):
-    def __init__(self, parent=None):
+    def __init__(self, parent=None, bill_id: int | None = None):
         super().__init__(parent)
-        self.setWindowTitle("Add Recurring Bill / Subscription")
+        self.bill_id = bill_id
+        title = "Edit Recurring Bill / Subscription" if bill_id else "Add Recurring Bill / Subscription"
+        self.setWindowTitle(title)
         self.setMinimumWidth(340)
 
         self.name_edit = QLineEdit()
@@ -52,6 +54,29 @@ class AddRecurringBillDialog(QDialog):
         self.asset_row_label = "Target Asset (SIP)"
         self.form.addRow(self.asset_row_label, self.asset_combo)
         self.form.addRow("Commitment Type", self.type_combo)
+
+        # Pre-populate if editing
+        if self.bill_id:
+            bill = queries.get_recurring_bill_by_id(self.bill_id)
+            if bill:
+                self.name_edit.setText(bill["name"])
+                self.amount_edit.setText(str(bill["amount"]))
+                self.due_day_spin.setValue(bill["due_day"])
+                
+                idx = self.account_combo.findData(bill["account_id"])
+                if idx >= 0: self.account_combo.setCurrentIndex(idx)
+                
+                if bill["category_id"]:
+                    idx_cat = self.category_combo.findData(bill["category_id"])
+                    if idx_cat >= 0: self.category_combo.setCurrentIndex(idx_cat)
+                    
+                if bill["asset_id"]:
+                    idx_ast = self.asset_combo.findData(bill["asset_id"])
+                    if idx_ast >= 0: self.asset_combo.setCurrentIndex(idx_ast)
+                    
+                ev_t = EventType.INVESTMENT if bill["event_type"] == "Investment" else EventType.EXPENSE
+                idx_t = self.type_combo.findData(ev_t)
+                if idx_t >= 0: self.type_combo.setCurrentIndex(idx_t)
 
         self._on_type_changed()
 
@@ -101,13 +126,25 @@ class AddRecurringBillDialog(QDialog):
         else:
             cat_id = self.category_combo.currentData() if self.category_combo.count() > 0 else None
 
-        queries.add_recurring_bill(
-            name=name,
-            amount=amount,
-            due_day=due_day,
-            account_id=acc_id,
-            category_id=cat_id,
-            asset_id=asset_id,
-            event_type=event_type
-        )
+        if self.bill_id:
+            queries.update_recurring_bill(
+                bill_id=self.bill_id,
+                name=name,
+                amount=amount,
+                due_day=due_day,
+                account_id=acc_id,
+                category_id=cat_id,
+                asset_id=asset_id,
+                event_type=event_type
+            )
+        else:
+            queries.add_recurring_bill(
+                name=name,
+                amount=amount,
+                due_day=due_day,
+                account_id=acc_id,
+                category_id=cat_id,
+                asset_id=asset_id,
+                event_type=event_type
+            )
         self.accept()

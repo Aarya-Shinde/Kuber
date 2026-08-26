@@ -298,6 +298,10 @@ class TransactionEntryDialog(QDialog):
                 btn = QPushButton(f"{tag_str}{p['name']}{def_amt_str}")
                 btn.setStyleSheet("font-size: 13px; padding: 12px; font-weight: bold; background-color: #16201A; text-align: left; border: 1px solid #23342B; color: #FFFFFF;")
                 btn.clicked.connect(lambda _, preset=p, b=btn: self._trigger_quick_shortcut(preset, b))
+                
+                btn.setContextMenuPolicy(Qt.ContextMenuPolicy.CustomContextMenu)
+                btn.customContextMenuRequested.connect(lambda pos, preset=p, b=btn: self._show_shortcut_context_menu(pos, preset, b))
+                
                 self.shortcuts_grid.addWidget(btn, row_idx + r, c)
             row_idx += (len(presets) + 1) // 2
         else:
@@ -371,6 +375,29 @@ class TransactionEntryDialog(QDialog):
         dialog = AddShortcutPresetDialog(self)
         if dialog.exec():
             self.refresh_shortcuts()
+
+    def _show_shortcut_context_menu(self, pos, preset: dict, btn: QPushButton):
+        from PyQt6.QtWidgets import QMenu
+        menu = QMenu(self)
+        menu.setStyleSheet("QMenu { background-color: #16201A; color: #FFFFFF; border: 1px solid #23342B; } QMenu::item:selected { background-color: #10B981; color: #040605; }")
+        edit_action = menu.addAction("Edit Shortcut")
+        delete_action = menu.addAction("Delete Shortcut")
+        
+        action = menu.exec(btn.mapToGlobal(pos))
+        
+        if action == edit_action:
+            dialog = AddShortcutPresetDialog(self, preset=preset)
+            if dialog.exec():
+                self.refresh_shortcuts()
+        elif action == delete_action:
+            reply = QMessageBox.question(
+                self, "Delete Shortcut",
+                f"Are you sure you want to delete '{preset['name']}'?",
+                QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No
+            )
+            if reply == QMessageBox.StandardButton.Yes:
+                queries.delete_shortcut_preset(preset["id"])
+                self.refresh_shortcuts()
 
     def _trigger_quick_shortcut(self, preset: dict, clicked_btn: QPushButton):
         amt_text = self.quick_amount_edit.text().strip()

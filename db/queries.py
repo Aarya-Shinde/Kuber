@@ -3,7 +3,7 @@ import json
 import os
 import shutil
 from datetime import date as date_cls, datetime
-from sqlalchemy import func, or_
+from sqlalchemy import func, or_, and_
 from sqlalchemy.orm import joinedload
 from db.init_db import get_session
 from models import Account, AccountType, FinancialEvent, EventType, Allocation, Category, Asset, ShortcutPreset, RecurringBill
@@ -179,10 +179,13 @@ def add_asset(name: str, asset_type: str, purchase_value: float, purchase_date, 
         session.close()
 
 
-def list_assets() -> list[Asset]:
+def list_assets(include_liquidated: bool = False) -> list[Asset]:
     session = get_session()
     try:
-        return session.query(Asset).order_by(Asset.name).all()
+        query = session.query(Asset)
+        if not include_liquidated:
+            query = query.filter(or_(Asset.is_liquidated == False, Asset.is_liquidated.is_(None)))  # noqa: E712
+        return query.order_by(Asset.name).all()
     finally:
         session.close()
 
@@ -194,6 +197,21 @@ def update_asset_value(asset_id: int, new_value: float):
         if asset is None:
             raise ValueError(f"No asset with id {asset_id}")
         asset.current_value = new_value
+        session.commit()
+    finally:
+        session.close()
+
+
+def update_asset_details(asset_id: int, name: str, asset_type: str, purchase_value: float, current_value: float):
+    session = get_session()
+    try:
+        asset = session.get(Asset, asset_id)
+        if asset is None:
+            raise ValueError(f"No asset with id {asset_id}")
+        asset.name = name.strip()
+        asset.type = asset_type.strip()
+        asset.purchase_value = purchase_value
+        asset.current_value = current_value
         session.commit()
     finally:
         session.close()
@@ -211,6 +229,81 @@ def delete_asset(asset_id: int):
         session.close()
 
 
+def liquidate_asset(asset_id: int, account_id: int, sale_amount: float, notes: str | None = None) -> dict:
+    session = get_session()
+    try:
+        asset = session.get(Asset, asset_id)
+        if not asset:
+            raise ValueError(f"Asset with ID {asset_id} not found")
+
+        purchase_val = asset.purchase_value
+        principal_returned = min(purchase_val, sale_amount)
+        net_gain = sale_amount - purchase_val
+        asset_name = asset.name
+        asset_type = asset.type
+
+        # 1. Log Principal Return as TRANSFER into the target account (satisfies NOT NULL constraint)
+        if principal_returned > 0:
+            tr_event = FinancialEvent(
+                date=date_cls.today(),
+                event_type=EventType.TRANSFER,
+                amount=principal_returned,
+                merchant_name=f"Asset Redemption ({asset_type})",
+                notes=notes or f"Principal return from {asset_name}"
+            )
+            session.add(tr_event)
+            session.flush()
+
+            tr_alloc = Allocation(
+                event_id=tr_event.id,
+                account_id=account_id,
+                to_account_id=account_id,
+                asset_id=asset_id,
+                amount=principal_returned
+            )
+            session.add(tr_alloc)
+
+        # 2. Log Net Gain/Profit as INCOME into the target account (Only actual profit counts as income!)
+        if net_gain > 0:
+            yield_cat = session.query(Category).filter(
+                func.lower(Category.name).like("%investment%") |
+                func.lower(Category.name).like("%interest%") |
+                func.lower(Category.name).like("%dividend%")
+            ).first()
+
+            inc_event = FinancialEvent(
+                date=date_cls.today(),
+                event_type=EventType.INCOME,
+                amount=net_gain,
+                merchant_name=f"Asset Return Yield ({asset_type})",
+                notes=f"Interest / Profit earned on redemption of {asset_name}"
+            )
+            session.add(inc_event)
+            session.flush()
+
+            inc_alloc = Allocation(
+                event_id=inc_event.id,
+                account_id=account_id,
+                category_id=yield_cat.id if yield_cat else None,
+                asset_id=asset_id,
+                amount=net_gain
+            )
+            session.add(inc_alloc)
+
+        # 3. Soft delete / archive asset so transaction history remains intact
+        asset.is_liquidated = True
+        asset.current_value = 0.0
+        session.commit()
+
+        return {
+            "principal_returned": principal_returned,
+            "net_gain": max(0.0, net_gain),
+            "asset_name": asset_name
+        }
+    finally:
+        session.close()
+
+
 
 # Shortcut Presets CRUD
 def add_shortcut_preset(name: str, icon: str, account_id: int, category_id: int, default_amount: float | None = None) -> int:
@@ -218,7 +311,7 @@ def add_shortcut_preset(name: str, icon: str, account_id: int, category_id: int,
     try:
         preset = ShortcutPreset(
             name=name.strip(),
-            icon=icon.strip() or "⚡",
+            icon=icon.strip() or "Preset",
             account_id=account_id,
             category_id=category_id,
             default_amount=default_amount
@@ -226,6 +319,21 @@ def add_shortcut_preset(name: str, icon: str, account_id: int, category_id: int,
         session.add(preset)
         session.commit()
         return preset.id
+    finally:
+        session.close()
+
+
+def update_shortcut_preset(preset_id: int, name: str, icon: str, account_id: int, category_id: int, default_amount: float | None = None):
+    session = get_session()
+    try:
+        preset = session.get(ShortcutPreset, preset_id)
+        if preset:
+            preset.name = name.strip()
+            preset.icon = icon.strip()
+            preset.account_id = account_id
+            preset.category_id = category_id
+            preset.default_amount = default_amount
+            session.commit()
     finally:
         session.close()
 
@@ -305,6 +413,48 @@ def list_recurring_bills() -> list[dict]:
                 "event_type": b.event_type.value if hasattr(b.event_type, 'value') else str(b.event_type)
             })
         return result
+    finally:
+        session.close()
+
+
+def get_recurring_bill_by_id(bill_id: int) -> dict | None:
+    session = get_session()
+    try:
+        b = session.get(RecurringBill, bill_id)
+        if not b or not b.is_active:
+            return None
+        return {
+            "id": b.id,
+            "name": b.name,
+            "amount": b.amount,
+            "due_day": b.due_day,
+            "account_id": b.account_id,
+            "account_name": b.account.name if b.account else "",
+            "category_id": b.category_id,
+            "category_name": b.category.name if b.category else "",
+            "asset_id": b.asset_id,
+            "asset_name": b.asset.name if b.asset else "",
+            "event_type": b.event_type.value if hasattr(b.event_type, 'value') else str(b.event_type)
+        }
+    finally:
+        session.close()
+
+
+def update_recurring_bill(bill_id: int, name: str, amount: float, due_day: int, account_id: int,
+                          category_id: int | None = None, asset_id: int | None = None,
+                          event_type: EventType = EventType.EXPENSE):
+    session = get_session()
+    try:
+        b = session.get(RecurringBill, bill_id)
+        if b:
+            b.name = name.strip()
+            b.amount = amount
+            b.due_day = due_day
+            b.account_id = account_id
+            b.category_id = category_id
+            b.asset_id = asset_id
+            b.event_type = event_type
+            session.commit()
     finally:
         session.close()
 
@@ -492,8 +642,8 @@ def add_quick_event(event_date, event_type: EventType, amount: float, account_id
     )
 
 
-def add_detailed_event(event_date, event_type: EventType, total_amount: float, account_id: int,
-                       allocations_list: list[dict], merchant_name: str | None = None,
+def add_detailed_event(event_date, event_type: EventType, total_amount: float, account_id: int | None = None,
+                       allocations_list: list[dict] = None, merchant_name: str | None = None,
                        notes: str | None = None, tags: str | None = None) -> int:
     session = get_session()
     try:
@@ -508,10 +658,13 @@ def add_detailed_event(event_date, event_type: EventType, total_amount: float, a
         session.add(event)
         session.flush()
 
+        if allocations_list is None:
+            allocations_list = []
+
         for item in allocations_list:
             alloc = Allocation(
                 event_id=event.id,
-                account_id=account_id,
+                account_id=item.get("account_id", account_id),
                 to_account_id=item.get("to_account_id"),
                 category_id=item.get("category_id"),
                 asset_id=item.get("asset_id"),
@@ -645,7 +798,7 @@ def delete_event(event_id: int):
         session.close()
 
 
-def list_events(category: str | None = None, month: str | None = None, limit: int | None = None) -> list[dict]:
+def list_events(category: str | None = None, month: str | None = None, limit: int | None = None, asset_id: int | None = None) -> list[dict]:
     session = get_session()
     try:
         # Eager load allocations, accounts, categories, assets with joinedload to eliminate N+1 queries
@@ -660,6 +813,8 @@ def list_events(category: str | None = None, month: str | None = None, limit: in
             query = query.join(Allocation.category).filter(Category.name == category)
         if month:
             query = query.filter(FinancialEvent.date.like(f"{month}%"))
+        if asset_id is not None:
+            query = query.filter(Allocation.asset_id == asset_id)
         
         events_query = query.order_by(FinancialEvent.date.desc(), FinancialEvent.id.desc())
         if limit is not None:
@@ -796,8 +951,11 @@ def get_account_balance(account_id: int) -> float:
             Allocation.account_id == account_id,
             or_(
                 FinancialEvent.event_type == EventType.EXPENSE,
-                FinancialEvent.event_type == EventType.TRANSFER,
-                FinancialEvent.event_type == EventType.INVESTMENT
+                FinancialEvent.event_type == EventType.INVESTMENT,
+                and_(
+                    FinancialEvent.event_type == EventType.TRANSFER,
+                    or_(Allocation.to_account_id != account_id, Allocation.to_account_id.is_(None))
+                )
             )
         )
         total_outflows = outflows_query.scalar() or 0.0

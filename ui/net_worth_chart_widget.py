@@ -91,14 +91,25 @@ class _NetWorthNativeCanvas(QWidget):
         chart_w = width - padding_left - padding_right
         chart_h = height - padding_top - padding_bottom
 
-        max_val = max(max(self._nw_data, default=1.0), max(self._cash_data, default=1.0), 1.0)
+        all_vals = self._nw_data + self._cash_data
+        max_val = max(all_vals, default=1.0)
+        min_val = min(all_vals, default=0.0)
+        
+        # If all positive, start chart from 0
+        if min_val > 0:
+            min_val = 0.0
+            
+        if max_val == min_val:
+            max_val = min_val + 1.0
+            
+        value_range = max_val - min_val
 
         # Draw Grids
         painter.setPen(QPen(QColor("#1B2620"), 1, Qt.PenStyle.DashLine))
         for i in range(4):
             y = padding_top + (chart_h / 3) * i
             painter.drawLine(int(padding_left), int(y), int(width - padding_right), int(y))
-            val = max_val * (1 - i / 3)
+            val = max_val - (i / 3) * value_range
             painter.setPen(QColor("#888888"))
             painter.setFont(QFont("Segoe UI", 7))
             painter.drawText(5, int(y + 3), format_inr(val, include_symbol=False))
@@ -119,7 +130,7 @@ class _NetWorthNativeCanvas(QWidget):
         nw_points = []
         for idx, val in enumerate(self._nw_data):
             x = padding_left + col_w * idx
-            y = padding_top + chart_h - (val / max_val) * chart_h
+            y = padding_top + chart_h - ((val - min_val) / value_range) * chart_h
             poly_nw.append(QPointF(x, y))
             nw_points.append(QPointF(x, y))
             painter.setPen(QColor("#AAAAAA"))
@@ -141,7 +152,7 @@ class _NetWorthNativeCanvas(QWidget):
         cash_points = []
         for idx, val in enumerate(self._cash_data):
             x = padding_left + col_w * idx
-            y = padding_top + chart_h - (val / max_val) * chart_h
+            y = padding_top + chart_h - ((val - min_val) / value_range) * chart_h
             poly_cash.append(QPointF(x, y))
             cash_points.append(QPointF(x, y))
         poly_cash.append(QPointF(padding_left + chart_w, padding_top + chart_h))
@@ -155,11 +166,17 @@ class _NetWorthNativeCanvas(QWidget):
         painter.setBrush(QColor("#121815"))
         for i in range(len(nw_points) - 1):
             painter.drawLine(nw_points[i], nw_points[i+1])
-        for pt in nw_points:
+        for idx, pt in enumerate(nw_points):
             painter.drawEllipse(pt, 3, 3)
+            val_text = format_inr(self._nw_data[idx], include_symbol=False)
+            painter.setFont(QFont("Segoe UI", 8))
+            painter.drawText(int(pt.x() - 15), int(pt.y() - 10), val_text)
             
         painter.setPen(QPen(QColor("#38BDF8"), 2.5, Qt.PenStyle.SolidLine, Qt.PenCapStyle.RoundCap, Qt.PenJoinStyle.RoundJoin))
         for i in range(len(cash_points) - 1):
             painter.drawLine(cash_points[i], cash_points[i+1])
-        for pt in cash_points:
+        for idx, pt in enumerate(cash_points):
             painter.drawEllipse(pt, 3, 3)
+            val_text = format_inr(self._cash_data[idx], include_symbol=False)
+            painter.setFont(QFont("Segoe UI", 8))
+            painter.drawText(int(pt.x() - 15), int(pt.y() - 10), val_text)

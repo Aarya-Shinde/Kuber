@@ -57,9 +57,9 @@ class AddAccountFormWidget(QWidget):
 
     def _on_type_changed(self, type_text: str):
         if type_text == AccountType.CREDIT_CARD.value:
-            self.helper_label.setText("💡 Credit Card: Enter existing debt as negative (e.g. -5000).")
+            self.helper_label.setText("Credit Card: Enter existing debt as negative (e.g. -5000).")
         else:
-            self.helper_label.setText("💡 Savings/Bank: Enter current available balance.")
+            self.helper_label.setText("Savings/Bank: Enter current available balance.")
 
     def reset_fields(self):
         self.name_edit.clear()

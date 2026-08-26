@@ -10,7 +10,8 @@ from PyQt6.QtCore import Qt, QPoint
 
 from db import queries
 from ui.asset_dialog import AddAssetFormWidget
-from ui.update_asset_value_dialog import UpdateAssetValueDialog, SellAssetDialog
+from ui.update_asset_value_dialog import UpdateAssetValueDialog, SellAssetDialog, EditAssetDialog
+from ui.asset_history_dialog import AssetHistoryDialog
 from ui.right_panel import RightDrawerPanel
 from utils.formatting import format_inr
 
@@ -83,6 +84,29 @@ class AssetsTab(QWidget):
         table_title_lbl.setObjectName("SectionTitleWhite")
         table_header_layout.addWidget(table_title_lbl)
         table_header_layout.addStretch()
+
+        self.show_liquidated_btn = QPushButton("Show Liquidated / Past Assets")
+        self.show_liquidated_btn.setCheckable(True)
+        self.show_liquidated_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.show_liquidated_btn.setStyleSheet("""
+            QPushButton {
+                background-color: #121815;
+                color: #8892B0;
+                border: 1px solid #23342B;
+                border-radius: 4px;
+                padding: 4px 10px;
+                font-size: 11px;
+            }
+            QPushButton:checked {
+                background-color: #1F2E25;
+                color: #10B981;
+                border-color: #10B981;
+                font-weight: bold;
+            }
+        """)
+        self.show_liquidated_btn.toggled.connect(lambda _: self.refresh())
+        table_header_layout.addWidget(self.show_liquidated_btn)
+
         table_v_layout.addLayout(table_header_layout)
 
         self.empty_label = QLabel("No assets yet. Click '+ Add Asset' above to start tracking!")
@@ -216,7 +240,8 @@ class AssetsTab(QWidget):
         self.gain_label.setText(f"{gain_sign}{format_inr(gain)} ({gain_sign}{pct:.1f}%)")
         self.gain_label.setStyleSheet(f"font-size: 22px; font-weight: bold; color: {gain_color}; border: none; background: transparent;")
 
-        assets = queries.list_assets()
+        show_liq = hasattr(self, 'show_liquidated_btn') and self.show_liquidated_btn.isChecked()
+        assets = queries.list_assets(include_liquidated=show_liq)
         self.tree_widget.clear()
 
         if not assets:
@@ -238,7 +263,6 @@ class AssetsTab(QWidget):
             type_gain = type_cur - type_inv
             type_pct = (type_gain / type_inv * 100) if type_inv > 0 else 0.0
             type_sign = "+" if type_gain >= 0 else ""
-            type_color = "#10B981" if type_gain >= 0 else "#EF4444"
 
             group_item = QTreeWidgetItem([
                 f"{asset_type.upper()} ({len(type_assets)})",
@@ -266,8 +290,12 @@ class AssetsTab(QWidget):
                 a_pct = (a_gain / asset.purchase_value * 100) if asset.purchase_value > 0 else 0.0
                 a_sign = "+" if a_gain >= 0 else ""
 
+                disp_name = asset.name
+                if getattr(asset, 'is_liquidated', False):
+                    disp_name = f"{asset.name} (Liquidated)"
+
                 item = QTreeWidgetItem([
-                    asset.name,
+                    disp_name,
                     asset.type,
                     format_inr(asset.purchase_value),
                     format_inr(asset.current_value),
@@ -278,7 +306,10 @@ class AssetsTab(QWidget):
                 for col in (2, 3, 4):
                     item.setTextAlignment(col, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 
-                if a_gain >= 0:
+                if getattr(asset, 'is_liquidated', False):
+                    item.setForeground(0, Qt.GlobalColor.gray)
+                    item.setForeground(4, Qt.GlobalColor.gray)
+                elif a_gain >= 0:
                     item.setForeground(4, Qt.GlobalColor.green)
                 else:
                     item.setForeground(4, Qt.GlobalColor.red)
@@ -312,11 +343,26 @@ class AssetsTab(QWidget):
     def _on_item_double_clicked(self, item, column):
         asset_id = item.data(0, Qt.ItemDataRole.UserRole)
         if asset_id:
-            self._open_valuation_dialog(asset_id)
+            self._open_edit_dialog(asset_id)
+
+    def _open_edit_dialog(self, asset_id: int):
+        asset = None
+        for a in queries.list_assets(include_liquidated=True):
+            if a.id == asset_id:
+                asset = a
+                break
+        if asset:
+            dialog = EditAssetDialog(asset, self)
+            if dialog.exec():
+                main_w = self.window()
+                if hasattr(main_w, 'refresh_all_tabs'):
+                    main_w.refresh_all_tabs()
+                else:
+                    self.refresh()
 
     def _open_valuation_dialog(self, asset_id: int):
         asset = None
-        for a in queries.list_assets():
+        for a in queries.list_assets(include_liquidated=True):
             if a.id == asset_id:
                 asset = a
                 break
@@ -327,7 +373,7 @@ class AssetsTab(QWidget):
 
     def _open_sell_dialog(self, asset_id: int):
         asset = None
-        for a in queries.list_assets():
+        for a in queries.list_assets(include_liquidated=True):
             if a.id == asset_id:
                 asset = a
                 break
@@ -360,19 +406,25 @@ class AssetsTab(QWidget):
             }
         """)
 
+        hist_act = menu.addAction("View Transaction History")
+        edit_act = menu.addAction("Edit Asset Details")
         upd_act = menu.addAction("Update Valuation")
-        sell_act = menu.addAction("💰 Sell / Redeem / Mature Asset")
-        del_act = menu.addAction("🗑️ Delete Asset (Typo / Cleanup)")
+        sell_act = menu.addAction("Sell / Redeem / Mature Asset")
+        del_act = menu.addAction("Delete Asset (Typo / Cleanup)")
 
         chosen = menu.exec(btn.mapToGlobal(QPoint(0, btn.height())))
-        if chosen == upd_act:
+        if chosen == hist_act:
+            self._open_history_dialog(asset_id)
+        elif chosen == edit_act:
+            self._open_edit_dialog(asset_id)
+        elif chosen == upd_act:
             self._open_valuation_dialog(asset_id)
         elif chosen == sell_act:
             self._open_sell_dialog(asset_id)
         elif chosen == del_act:
             res = QMessageBox.question(
                 self, "Delete Asset Entry",
-                "Are you sure you want to delete this asset entry?\n\nNote: If you are selling or redeeming this asset for money, use '💰 Sell / Redeem / Mature Asset' instead so the proceeds are deposited into your bank account.",
+                "Are you sure you want to delete this asset entry?\n\nNote: If you are selling or redeeming this asset for money, use 'Sell / Redeem / Mature Asset' instead so the proceeds are deposited into your bank account.",
                 QMessageBox.StandardButton.Yes | QMessageBox.StandardButton.No,
                 QMessageBox.StandardButton.No
             )
@@ -383,3 +435,14 @@ class AssetsTab(QWidget):
                     main_w.refresh_all_tabs()
                 else:
                     self.refresh()
+
+    def _open_history_dialog(self, asset_id: int):
+        asset = None
+        for a in queries.list_assets(include_liquidated=True):
+            if a.id == asset_id:
+                asset = a
+                break
+        if asset:
+            dialog = AssetHistoryDialog(asset_id, asset.name, self)
+            dialog.exec()
+
