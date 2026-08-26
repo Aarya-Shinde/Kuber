@@ -54,13 +54,14 @@ class Asset(Base):
     purchase_value = Column(Float, nullable=False)
     current_value = Column(Float, nullable=False)
     purchase_date = Column(Date, nullable=False)
+    is_liquidated = Column(Boolean, default=False)
 
 
 class ShortcutPreset(Base):
     __tablename__ = "shortcut_presets"
     id = Column(Integer, primary_key=True, autoincrement=True)
     name = Column(String, nullable=False)
-    icon = Column(String, nullable=False, default="⚡")
+    icon = Column(String, nullable=False, default="Preset")
     default_amount = Column(Float, nullable=True)
     account_id = Column(Integer, ForeignKey("accounts.id"), nullable=False)
     category_id = Column(Integer, ForeignKey("categories.id"), nullable=False)
@@ -108,7 +109,7 @@ class Allocation(Base):
     __tablename__ = "allocations"
     id = Column(Integer, primary_key=True, autoincrement=True)
     event_id = Column(Integer, ForeignKey("financial_events.id"), nullable=False)
-    account_id = Column(Integer, ForeignKey("accounts.id"), nullable=False)
+    account_id = Column(Integer, ForeignKey("accounts.id"), nullable=True)
     to_account_id = Column(Integer, ForeignKey("accounts.id"), nullable=True)
     category_id = Column(Integer, ForeignKey("categories.id"), nullable=True)
     asset_id = Column(Integer, ForeignKey("assets.id"), nullable=True)
