@@ -5,6 +5,7 @@ from db.init_db import init_db
 from ui.main_window import MainWindow
 from ui.theme import apply_emerald_theme
 from utils import icons
+from utils.updater import UpdateCheckerWorker, UpdateInstaller
 
 
 def main():
@@ -15,6 +16,12 @@ def main():
 
     window = MainWindow()
     window.show()
+
+    update_worker = UpdateCheckerWorker()
+    installer = UpdateInstaller(parent_widget=window)
+    update_worker.update_available.connect(lambda info: installer.start_update_flow(info))
+    update_worker.start()
+
     sys.exit(app.exec())
 
 
