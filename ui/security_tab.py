@@ -13,6 +13,7 @@ from PyQt6.QtWidgets import (
 from PyQt6.QtCore import Qt, pyqtSignal
 from PyQt6.QtGui import QFont, QColor
 import utils.security as security
+from utils.updater import UpdateCheckerWorker, UpdateInstaller
 from ui.lock_screen import LockScreenDialog
 
 
@@ -197,6 +198,40 @@ class SecurityTab(QWidget):
         diag_layout.addWidget(self.diag_text)
         sec4_layout.addWidget(self.diag_output)
         content_layout.addWidget(sec4)
+
+                # ---------------------------------------------------------
+        # SECTION 5: App Updates
+        # ---------------------------------------------------------
+        sec5 = self._create_section_card(
+            "App Updates",
+            "Check for new Kuber releases. Updates are installed automatically when you close the app."
+        )
+        sec5_layout = sec5.layout()
+
+        update_info_row = QHBoxLayout()
+        from utils.updater import APP_VERSION
+        self.update_status_lbl = QLabel(f"Current Version: <b>v{APP_VERSION}</b>")
+        self.update_status_lbl.setStyleSheet("font-size: 13px; color: #E5E7EB;")
+        update_info_row.addWidget(self.update_status_lbl)
+        update_info_row.addStretch()
+        sec5_layout.addLayout(update_info_row)
+
+        self.check_update_btn = QPushButton("Check for Updates")
+        self.check_update_btn.setObjectName("PrimaryButton")
+        self.check_update_btn.setCursor(Qt.CursorShape.PointingHandCursor)
+        self.check_update_btn.clicked.connect(self._on_check_updates)
+        sec5_layout.addWidget(self.check_update_btn, alignment=Qt.AlignmentFlag.AlignLeft)
+
+        self.update_output = QFrame()
+        self.update_output.setVisible(False)
+        self.update_output.setStyleSheet("background-color: #0A0F0D; border: 1px solid #3B82F6; border-radius: 8px; padding: 12px;")
+        update_layout = QVBoxLayout(self.update_output)
+        self.update_text = QLabel()
+        self.update_text.setStyleSheet("font-size: 13px; color: #60A5FA; font-family: Consolas, monospace;")
+        self.update_text.setWordWrap(True)
+        update_layout.addWidget(self.update_text)
+        sec5_layout.addWidget(self.update_output)
+        content_layout.addWidget(sec5)
 
         # ---------------------------------------------------------
         # FOOTER: App Version
