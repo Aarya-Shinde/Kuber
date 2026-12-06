@@ -78,6 +78,8 @@ class LedgerTableView(QWidget):
         self.refresh()
 
     def _populate_category_combo(self):
+        current_data = self.category_combo.currentData()
+        self.category_combo.blockSignals(True)
         self.category_combo.clear()
         self.category_combo.addItem("All Categories", None)
         cats = queries.list_categories_tree()
@@ -85,6 +87,12 @@ class LedgerTableView(QWidget):
             indent = "  " * c["depth"]
             icon = f"{c['icon']} " if c.get("icon") else ""
             self.category_combo.addItem(f"{indent}{icon}{c['name']}", c["name"])
+        
+        if current_data:
+            idx = self.category_combo.findData(current_data)
+            if idx >= 0:
+                self.category_combo.setCurrentIndex(idx)
+        self.category_combo.blockSignals(False)
 
     def _on_search_changed(self, text: str):
         self.proxy_model.set_search_text(text)

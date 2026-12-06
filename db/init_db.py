@@ -15,6 +15,10 @@ def init_db():
 
     # Auto-migrate SQLite schema for missing columns on existing tables
     inspector = inspect(engine)
+    if "debts" in inspector.get_table_names():
+        with engine.begin() as conn:
+            conn.execute(text("DROP TABLE debts"))
+
     if "financial_events" in inspector.get_table_names():
         columns = [c["name"] for c in inspector.get_columns("financial_events")]
         if "tags" not in columns:
