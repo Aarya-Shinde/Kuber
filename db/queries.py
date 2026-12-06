@@ -1055,7 +1055,13 @@ def get_portfolio_summary() -> dict:
     session = get_session()
     try:
         accounts = session.query(Account).filter(Account.is_archived == False).all()  # noqa: E712
-        total_cash = sum(get_account_balance(a.id) for a in accounts)
+        total_cash = 0.0
+        available_cash = 0.0
+        for account in accounts:
+            balance = get_account_balance(account.id)
+            total_cash += balance
+            if account.type != AccountType.CREDIT_CARD.value:
+                available_cash += balance
 
         assets = session.query(Asset).all()
         total_assets_purchase = sum(a.purchase_value for a in assets)
@@ -1064,6 +1070,7 @@ def get_portfolio_summary() -> dict:
         net_worth = total_cash + total_assets_current
         return {
             "total_cash": total_cash,
+            "available_cash": available_cash,
             "total_assets_purchase": total_assets_purchase,
             "total_assets_current": total_assets_current,
             "asset_gain": total_assets_current - total_assets_purchase,

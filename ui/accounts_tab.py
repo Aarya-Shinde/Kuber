@@ -369,7 +369,7 @@ class AccountsTab(QWidget):
     def refresh(self):
         summary = queries.get_portfolio_summary()
         self.nw_label.setText(f"<b>NET WORTH:</b> <span style='color:#10B981; font-size:16px;'>{format_inr(summary['net_worth'])}</span>")
-        self.cash_label.setText(f"Liquid Cash: <b>{format_inr(summary['total_cash'])}</b>")
+        self.cash_label.setText(f"Liquid Cash: <b>{format_inr(summary['available_cash'])}</b>")
         self.asset_label.setText(f"Assets: <b>{format_inr(summary['total_assets_current'])}</b>")
 
         show_archived = self.show_archived_cb.isChecked()

@@ -226,7 +226,7 @@ class DashboardTab(QWidget):
         # 1. Minimalist Net Worth Banner
         summary = queries.get_portfolio_summary()
         self.nw_val_label.setText(f"<b>NET WORTH:</b> <span style='color:#F59E0B; font-size:17px;'>{format_inr(summary['net_worth'])}</span>")
-        self.cash_val_label.setText(f"Liquid Cash: <b>{format_inr(summary['total_cash'])}</b>")
+        self.cash_val_label.setText(f"Liquid Cash: <b>{format_inr(summary['available_cash'])}</b>")
         asset_sign = "+" if summary["asset_gain"] >= 0 else ""
         gain_str = f" &nbsp;<span style='font-size:11px; color:#10B981;'>{asset_sign}{format_inr(summary['asset_gain'])} gain</span>" if summary["asset_gain"] != 0 else ""
         self.asset_val_label.setText(f"Asset Portfolio: <b>{format_inr(summary['total_assets_current'])}</b>{gain_str}")

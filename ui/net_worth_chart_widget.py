@@ -48,8 +48,9 @@ class _NetWorthNativeCanvas(QWidget):
             self.update()
             return
 
-        total_cash = sum(queries.get_account_balance(acc.id) for acc in queries.list_accounts())
         portfolio = queries.get_portfolio_summary()
+        total_cash = portfolio["total_cash"]
+        available_cash = portfolio["available_cash"]
         total_assets = portfolio.get("total_assets_current", 0.0)
         current_nw = total_cash + total_assets
 
@@ -58,7 +59,7 @@ class _NetWorthNativeCanvas(QWidget):
         cash_vals = []
 
         curr_nw = current_nw
-        curr_cash = total_cash
+        curr_cash = available_cash
 
         for m in reversed(monthly):
             months.insert(0, m["month"])
