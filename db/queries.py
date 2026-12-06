@@ -5,6 +5,7 @@ import shutil
 from datetime import date as date_cls, datetime
 from sqlalchemy import func, or_, and_
 from sqlalchemy.orm import joinedload
+from sqlalchemy.orm.attributes import set_committed_value
 from db.init_db import get_session
 from models import Account, AccountType, FinancialEvent, EventType, Allocation, Category, Asset, ShortcutPreset, RecurringBill
 
@@ -185,7 +186,21 @@ def list_assets(include_liquidated: bool = False) -> list[Asset]:
         query = session.query(Asset)
         if not include_liquidated:
             query = query.filter(or_(Asset.is_liquidated == False, Asset.is_liquidated.is_(None)))  # noqa: E712
-        return query.order_by(Asset.name).all()
+        assets = query.order_by(Asset.name).all()
+        if include_liquidated:
+            for asset in assets:
+                if asset.is_liquidated and asset.current_value == 0:
+                    proceeds = session.query(func.coalesce(func.sum(Allocation.amount), 0.0)).join(
+                        FinancialEvent, Allocation.event_id == FinancialEvent.id
+                    ).filter(
+                        Allocation.asset_id == asset.id,
+                        or_(
+                            FinancialEvent.merchant_name.like("Asset Redemption (%"),
+                            FinancialEvent.merchant_name.like("Asset Return Yield (%")
+                        )
+                    ).scalar()
+                    set_committed_value(asset, "current_value", proceeds)
+        return assets
     finally:
         session.close()
 
@@ -292,7 +307,7 @@ def liquidate_asset(asset_id: int, account_id: int, sale_amount: float, notes: s
 
         # 3. Soft delete / archive asset so transaction history remains intact
         asset.is_liquidated = True
-        asset.current_value = 0.0
+        asset.current_value = sale_amount
         session.commit()
 
         return {
