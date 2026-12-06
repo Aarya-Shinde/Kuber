@@ -52,12 +52,12 @@ class AssetsTab(QWidget):
         stats_layout.addWidget(val_card, stretch=1)
 
         # Card 2: Invested
-        inv_card = self._create_stat_card("Total Invested")
+        inv_card = self._create_stat_card("Invested")
         self.inv_label = inv_card.findChild(QLabel, "StatValue")
         stats_layout.addWidget(inv_card, stretch=1)
 
         # Card 3: Net Return
-        gain_card = self._create_stat_card("Total Gain / Loss")
+        gain_card = self._create_stat_card("Gain / Loss")
         self.gain_label = gain_card.findChild(QLabel, "StatValue")
         stats_layout.addWidget(gain_card, stretch=1)
 
@@ -80,12 +80,12 @@ class AssetsTab(QWidget):
         table_v_layout.setSpacing(8)
 
         table_header_layout = QHBoxLayout()
-        table_title_lbl = QLabel("Assets Breakdown")
+        table_title_lbl = QLabel("All Assets")
         table_title_lbl.setObjectName("SectionTitleWhite")
         table_header_layout.addWidget(table_title_lbl)
         table_header_layout.addStretch()
 
-        self.show_liquidated_btn = QPushButton("Show Liquidated / Past Assets")
+        self.show_liquidated_btn = QPushButton("Past Assets")
         self.show_liquidated_btn.setCheckable(True)
         self.show_liquidated_btn.setCursor(Qt.CursorShape.PointingHandCursor)
         self.show_liquidated_btn.setStyleSheet("""

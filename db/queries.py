@@ -1063,7 +1063,9 @@ def get_portfolio_summary() -> dict:
             if account.type != AccountType.CREDIT_CARD.value:
                 available_cash += balance
 
-        assets = session.query(Asset).all()
+        assets = session.query(Asset).filter(
+            or_(Asset.is_liquidated == False, Asset.is_liquidated.is_(None))  
+        ).all()
         total_assets_purchase = sum(a.purchase_value for a in assets)
         total_assets_current = sum(a.current_value for a in assets)
 
