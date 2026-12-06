@@ -343,7 +343,7 @@ class AssetsTab(QWidget):
     def _on_item_double_clicked(self, item, column):
         asset_id = item.data(0, Qt.ItemDataRole.UserRole)
         if asset_id:
-            self._open_edit_dialog(asset_id)
+            self._open_valuation_dialog(asset_id)
 
     def _open_edit_dialog(self, asset_id: int):
         asset = None
