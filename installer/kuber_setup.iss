@@ -1,5 +1,7 @@
 #define MyAppName "Kuber"
-#define MyAppVersion "1.0.0"
+#ifndef MyAppVersion
+#define MyAppVersion "1.0.7"
+#endif
 #define MyAppPublisher "Aarya Shinde"
 #define MyAppURL "https://github.com/Aarya-Shinde/Kuber"
 #define MyAppExeName "Kuber.exe"

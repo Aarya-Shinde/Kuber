@@ -31,6 +31,15 @@ jobs:
         python -m pip install --upgrade pip
         pip install -r requirements.txt pyinstaller
 
+    - name: Set build version
+      run: |
+        $version = "1.0.7"
+        if ($env:GITHUB_REF_NAME -match '^v(\d+\.\d+\.\d+)$') {
+          $version = $Matches[1]
+        }
+        Set-Content -Path utils\build_version.py -Value "APP_VERSION = `"$version`"" -Encoding ascii
+        "KUBER_RELEASE_VERSION=$version" >> $env:GITHUB_ENV
+
     - name: Aggressive Purge of Chromium & Bloatware for Ultra-Lite Build
       run: |
         # Uninstall WebEngine so PyInstaller hooks literally cannot find it
@@ -83,9 +92,9 @@ jobs:
     - name: Compile Windows Setup Installer (Inno Setup .exe)
       run: |
         if (Get-Command iscc -ErrorAction SilentlyContinue) {
-          iscc installer\kuber_setup.iss
+          iscc "/DMyAppVersion=$env:KUBER_RELEASE_VERSION" installer\kuber_setup.iss
         } else {
-          & "C:\Program Files (x86)\Inno Setup 6\iscc.exe" installer\kuber_setup.iss
+          & "C:\Program Files (x86)\Inno Setup 6\iscc.exe" "/DMyAppVersion=$env:KUBER_RELEASE_VERSION" installer\kuber_setup.iss
         }
 
     - name: Build Official Microsoft Windows Installer (.msi) with WiX Toolset
@@ -96,8 +105,8 @@ jobs:
         New-Item -ItemType Directory -Force -Path dist_installer
         
         heat.exe dir dist\Kuber -cg KuberComponents -gg -scom -sreg -srd -dr INSTALLFOLDER -var var.SourceDir -out installer\components.wxs
-        candle.exe -dSourceDir=dist\Kuber installer\kuber.wxs installer\components.wxs -out installer\
-        light.exe -ext WixUIExtension installer\kuber.wixobj installer\components.wixobj -sval -out dist_installer\Kuber-v1.0.0-x64.msi
+        candle.exe -dSourceDir=dist\Kuber -dProductVersion=$env:KUBER_RELEASE_VERSION installer\kuber.wxs installer\components.wxs -out installer\
+        light.exe -ext WixUIExtension installer\kuber.wixobj installer\components.wixobj -sval -out "dist_installer\Kuber-v$env:KUBER_RELEASE_VERSION-x64.msi"
 
     - name: Upload Build Artifacts
       uses: actions/upload-artifact@v4

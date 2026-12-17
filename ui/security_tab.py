@@ -413,11 +413,12 @@ class SecurityTab(QWidget):
         self.check_update_btn.setEnabled(False)
         self.check_update_btn.setText("Checking...")
         self.update_output.setVisible(True)
-        self.update_text.setText("Checking for updates from GitHub...")
+        self.update_text.setText("Checking the latest published release...")
         self.update_text.setStyleSheet("font-size: 13px; color: #60A5FA; font-family: Consolas, monospace;")
         
         self.update_worker = UpdateCheckerWorker()
         self.update_worker.update_available.connect(self._on_update_available)
+        self.update_worker.no_update.connect(self._on_no_update_found)
         self.update_worker.check_failed.connect(self._on_update_check_failed)
         self.update_worker.start()
 
@@ -434,6 +435,18 @@ class SecurityTab(QWidget):
         self.check_update_btn.style().polish(self.check_update_btn)
         self.check_update_btn.clicked.disconnect()
         self.check_update_btn.clicked.connect(lambda: self._install_update(update_info))
+        self.check_update_btn.setEnabled(True)
+
+    def _on_no_update_found(self, latest_version: str):
+        self.update_output.setStyleSheet("background-color: #0D2818; border: 1px solid #10B981; border-radius: 8px; padding: 12px;")
+        self.update_text.setStyleSheet("font-size: 13px; color: #34D399; font-family: Consolas, monospace;")
+        self.update_text.setText(f"✓ You are up to date (latest release: v{latest_version}).")
+
+        self.check_update_btn.setText("Check for Updates")
+        self.check_update_btn.setObjectName("PrimaryButton")
+        self.check_update_btn.style().polish(self.check_update_btn)
+        self.check_update_btn.clicked.disconnect()
+        self.check_update_btn.clicked.connect(self._on_check_updates)
         self.check_update_btn.setEnabled(True)
 
     def _on_update_check_failed(self, error_msg: str):

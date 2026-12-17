@@ -482,13 +482,13 @@ To prevent UI freezing when navigating through thousands of historical ledger en
 * **Stacked View Switching**: The central screen is managed by Qt's `QStackedWidget`. Clicking a sidebar navigation item (such as *Ledger* or *Accounts*) simply changes the active page index (`_on_sidebar_changed`).
 * **Model/View Virtualization**: In the Ledger tab, historical transactions are not created as heavy individual graphical widgets. Instead, Kuber uses `LedgerTableModel` (inheriting from `QAbstractTableModel`). The table view only requests data for the specific 20 or 30 rows currently visible on the user's screen (`data()` method). When the user scrolls rapidly through 10,000 rows, the table recycles visual cells, achieving smooth 60 FPS scrolling without memory spikes.
 
-### 9.4. Asynchronous Background Auto-Updater Engine
-Kuber keeps itself updated like modern apps (Discord, VS Code) without interrupting user workflow:
-1. **Background Threading (`QThread`)**: On startup, `UpdateCheckerWorker` spawns in a background thread separate from the main GUI loop.
-2. **Manifest Polling**: The worker makes a silent HTTP GET request to the release distribution manifest (`https://.../downloads/latest.json`).
-3. **Version Comparison**: It compares the semantic version string in `latest.json` against the hardcoded desktop version (`APP_VERSION = "1.0.0"`).
-4. **Non-Intrusive Notification**: If a newer version exists (e.g., `"1.1.0"`), the worker sends a Qt signal back to `MainWindow`, which unhides the gold banner button in the Top Header Bar: `✨ Update Available`.
-5. **Automated Replacement**: If the user clicks the banner, `UpdateInstaller` downloads the standalone executable installer in the background, verifies its SHA-256 cryptographic checksum to prevent tampering or corrupted downloads, launches the installer wizard, and cleanly terminates the current Kuber process!
+### 9.4. Asynchronous Background Updater
+Kuber checks for releases without using GitHub's rate-limited Releases API:
+1. **Background Threading (`QThread`)**: On startup, `UpdateCheckerWorker` checks in a worker thread so the main GUI remains responsive.
+2. **Latest Release Lookup**: The worker follows GitHub's `/releases/latest` redirect to identify the published version, then reads the release assets page for the Windows installer and its published SHA-256 digest.
+3. **Version Comparison**: The release tag is compared with the build version embedded by the release workflow.
+4. **Update Status**: If a newer version exists, a Qt signal displays the update button. The Security tab's manual check reports either the available version or that the app is already up to date.
+5. **Verified Installation**: After confirmation, `UpdateInstaller` downloads the selected installer, verifies its SHA-256 digest, starts the installer after Kuber exits, and allows the user to retry if a download or launch fails.
 
 ---
 
