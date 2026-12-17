@@ -11,7 +11,7 @@ from PyQt6.QtCore import QThread, pyqtSignal, QObject
 from PyQt6.QtWidgets import QMessageBox, QProgressDialog, QApplication
 
 # Current Application Version
-APP_VERSION = "1.0.6"
+APP_VERSION = "1.0.7"
 
 # GitHub Releases API (Primary method - no manifest file needed)
 FALLBACK_GITHUB_API_URL = "https://api.github.com/repos/Aarya-Shinde/Kuber/releases/latest"
