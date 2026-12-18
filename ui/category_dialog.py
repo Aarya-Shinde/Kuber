@@ -1,17 +1,14 @@
 from PyQt6.QtWidgets import (
-    QWidget, QFormLayout, QLineEdit, QComboBox, QPushButton, QHBoxLayout,
-    QMessageBox, QDialog, QVBoxLayout
+    QLineEdit, QComboBox, QMessageBox
 )
-from PyQt6.QtCore import pyqtSignal
 from db import queries
+from ui.dialog_components import FormComponent, FormDialog
 
 
-class AddCategoryFormWidget(QWidget):
-    saved = pyqtSignal()
-    cancelled = pyqtSignal()
-
+class AddCategoryFormWidget(FormComponent):
     def __init__(self, parent=None):
-        super().__init__(parent)
+        super().__init__(parent, save_label="Save Category", button_style="custom")
+        self.submit_requested.connect(self._on_save)
 
         self.name_edit = QLineEdit()
         self.name_edit.setPlaceholderText("e.g. Groceries")
@@ -23,30 +20,9 @@ class AddCategoryFormWidget(QWidget):
         self.icon_edit.setPlaceholderText("Optional tag/code (e.g. FD, TR)")
         self.icon_edit.setMaxLength(4)
 
-        form = QFormLayout()
-        form.setContentsMargins(0, 0, 0, 0)
-        form.setSpacing(10)
-        form.addRow("Name", self.name_edit)
-        form.addRow("Parent", self.parent_combo)
-        form.addRow("Icon", self.icon_edit)
-
-        btn_box = QHBoxLayout()
-        self.save_btn = QPushButton("Save Category")
-        self.save_btn.setObjectName("PrimaryButton")
-        self.save_btn.clicked.connect(self._on_save)
-
-        cancel_btn = QPushButton("Cancel")
-        cancel_btn.setObjectName("QuietButton")
-        cancel_btn.clicked.connect(lambda: self.cancelled.emit())
-
-        btn_box.addWidget(cancel_btn)
-        btn_box.addWidget(self.save_btn)
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addLayout(form)
-        layout.addSpacing(10)
-        layout.addLayout(btn_box)
+        self.form.addRow("Name", self.name_edit)
+        self.form.addRow("Parent", self.parent_combo)
+        self.form.addRow("Icon", self.icon_edit)
 
     def refresh_parent_combo(self):
         self.parent_combo.clear()
@@ -78,13 +54,11 @@ class AddCategoryFormWidget(QWidget):
             self.save_btn.setEnabled(True)
 
 
-class AddCategoryDialog(QDialog):
+class AddCategoryDialog(FormDialog):
     def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle("Add Category")
-        self.resize(320, 220)
-        layout = QVBoxLayout(self)
-        self.form = AddCategoryFormWidget(self)
-        self.form.saved.connect(self.accept)
-        self.form.cancelled.connect(self.reject)
-        layout.addWidget(self.form)
+        super().__init__(
+            "Add Category",
+            AddCategoryFormWidget,
+            parent=parent,
+            size=(320, 220),
+        )

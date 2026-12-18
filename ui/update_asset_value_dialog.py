@@ -1,12 +1,12 @@
 from datetime import date
 from PyQt6.QtWidgets import (
-    QDialog, QFormLayout, QLineEdit, QDialogButtonBox, QMessageBox,
-    QComboBox, QCheckBox, QLabel, QVBoxLayout, QHBoxLayout, QPushButton
+    QDialog, QLineEdit, QMessageBox, QComboBox, QCheckBox, QLabel, QVBoxLayout
 )
 from PyQt6.QtCore import Qt
 from db import queries
 from models import EventType, Allocation
 from ui.asset_dialog import ASSET_TYPES
+from ui.dialog_components import FormComponent
 from utils.asset_calculations import (
     calculate_maturity_value,
     is_interest_bearing_asset,
@@ -21,17 +21,15 @@ class UpdateAssetValueDialog(QDialog):
         self.setWindowTitle(f"Update Value — {asset.name}")
         self.setMinimumWidth(300)
 
+        self.form_component = FormComponent(self, save_label="Save")
+        self.form_component.submit_requested.connect(self._on_save)
+        self.form_component.cancelled.connect(self.reject)
         self.value_edit = QLineEdit(str(asset.current_value))
 
-        form = QFormLayout(self)
+        form = self.form_component.form
         form.addRow("Current value", self.value_edit)
-
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
-        )
-        buttons.accepted.connect(self._on_save)
-        buttons.rejected.connect(self.reject)
-        form.addRow(buttons)
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.form_component)
 
     def _on_save(self):
         try:
@@ -52,9 +50,16 @@ class EditAssetDialog(QDialog):
 
         layout = QVBoxLayout(self)
         layout.setSpacing(12)
-
-        self.form = QFormLayout()
-        self.form.setSpacing(10)
+        self.form_component = FormComponent(
+            self,
+            save_label="Save Changes",
+            button_style="custom",
+            form_spacing=10,
+            right_align_buttons=True,
+        )
+        self.form_component.submit_requested.connect(self._on_save)
+        self.form_component.cancelled.connect(self.reject)
+        self.form = self.form_component.form
 
         self.name_edit = QLineEdit(asset.name)
 
@@ -91,22 +96,8 @@ class EditAssetDialog(QDialog):
         self.form.addRow("Interest Calculation:", self.compound_interest_check)
         self._on_asset_type_changed(self.type_combo.currentText())
 
-        layout.addLayout(self.form)
-
-        btn_box = QHBoxLayout()
-        cancel_btn = QPushButton("Cancel")
-        cancel_btn.setObjectName("QuietButton")
-        cancel_btn.clicked.connect(self.reject)
-
-        save_btn = QPushButton("Save Changes")
-        save_btn.setObjectName("PrimaryButton")
-        save_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        save_btn.clicked.connect(self._on_save)
-
-        btn_box.addStretch()
-        btn_box.addWidget(cancel_btn)
-        btn_box.addWidget(save_btn)
-        layout.addLayout(btn_box)
+        layout.addWidget(self.form_component)
+        self.form_component.save_btn.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def _set_field_visible(self, form: QFormLayout, field, visible: bool):
         label = form.labelForField(field)
@@ -199,8 +190,16 @@ class SellAssetDialog(QDialog):
         info_lbl.setStyleSheet("color: #8892B0; font-size: 13px; background: #16201A; padding: 10px; border-radius: 6px;")
         layout.addWidget(info_lbl)
 
-        form = QFormLayout()
-        form.setSpacing(10)
+        self.form_component = FormComponent(
+            self,
+            save_label="Confirm Sale & Deposit Proceeds",
+            button_style="custom",
+            form_spacing=10,
+            right_align_buttons=True,
+        )
+        self.form_component.submit_requested.connect(self._on_confirm)
+        self.form_component.cancelled.connect(self.reject)
+        form = self.form_component.form
 
         self.account_combo = QComboBox()
         for acc in self.accounts:
@@ -233,22 +232,8 @@ class SellAssetDialog(QDialog):
         )
         form.addRow(amount_label, self.amount_edit)
         form.addRow("Notes:", self.notes_edit)
-        layout.addLayout(form)
-
-        btn_box = QHBoxLayout()
-        cancel_btn = QPushButton("Cancel")
-        cancel_btn.setObjectName("QuietButton")
-        cancel_btn.clicked.connect(self.reject)
-
-        self.confirm_btn = QPushButton("Confirm Sale & Deposit Proceeds")
-        self.confirm_btn.setObjectName("PrimaryButton")
-        self.confirm_btn.setCursor(Qt.CursorShape.PointingHandCursor)
-        self.confirm_btn.clicked.connect(self._on_confirm)
-
-        btn_box.addStretch()
-        btn_box.addWidget(cancel_btn)
-        btn_box.addWidget(self.confirm_btn)
-        layout.addLayout(btn_box)
+        layout.addWidget(self.form_component)
+        self.form_component.save_btn.setCursor(Qt.CursorShape.PointingHandCursor)
 
     def _on_confirm(self):
         if self.account_combo.count() == 0:

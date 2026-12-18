@@ -1,6 +1,6 @@
 from datetime import date as date_cls, datetime
 from PyQt6.QtWidgets import (
-    QDialog, QTabWidget, QWidget, QVBoxLayout, QHBoxLayout, QFormLayout,
+    QDialog, QTabWidget, QWidget, QVBoxLayout, QHBoxLayout,
     QComboBox, QLineEdit, QDateEdit, QDialogButtonBox, QPushButton, QLabel,
     QTableWidget, QTableWidgetItem, QHeaderView, QMessageBox, QGridLayout,
     QCompleter, QSizePolicy
@@ -9,6 +9,7 @@ from PyQt6.QtCore import QDate, Qt
 
 from db import queries
 from models import EventType
+from ui.dialog_components import FormComponent
 from ui.shortcut_dialog import AddShortcutPresetDialog
 
 
@@ -461,7 +462,12 @@ class TransactionEntryDialog(QDialog):
     # ==========================================
     def _build_mode2_normal_tab(self) -> QWidget:
         tab = QWidget()
-        form = QFormLayout(tab)
+        self.n_form_component = FormComponent(tab, save_label="Save")
+        self.n_form_component.submit_requested.connect(self._on_save_normal)
+        self.n_form_component.cancelled.connect(self.reject)
+        form = self.n_form_component.form
+        layout = QVBoxLayout(tab)
+        layout.addWidget(self.n_form_component)
 
         self.n_accounts = queries.list_accounts()
         self.n_categories = queries.list_categories_tree()
@@ -551,12 +557,7 @@ class TransactionEntryDialog(QDialog):
             self.n_asset_label: self.n_asset_box,
         }
 
-        self.n_buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
-        )
-        self.n_buttons.accepted.connect(self._on_save_normal)
-        self.n_buttons.rejected.connect(self.reject)
-        form.addRow(self.n_buttons)
+        self.n_buttons = self.n_form_component.button_box
 
         self._on_n_type_changed(self.n_type_combo.currentText())
         return tab
@@ -719,9 +720,12 @@ class TransactionEntryDialog(QDialog):
     # ==========================================
     def _build_mode3_detailed_tab(self) -> QWidget:
         tab = QWidget()
+        self.d_form_component = FormComponent(tab, save_label="Save")
+        self.d_form_component.submit_requested.connect(self._on_save_detailed)
+        self.d_form_component.cancelled.connect(self.reject)
+        form = self.d_form_component.form
         layout = QVBoxLayout(tab)
-
-        form = QFormLayout()
+        layout.addWidget(self.d_form_component)
         self.d_date_edit = QDateEdit(QDate.currentDate())
         self.d_date_edit.setCalendarPopup(True)
 
@@ -749,15 +753,16 @@ class TransactionEntryDialog(QDialog):
         form.addRow("Merchant / Store", self.d_merchant_edit)
         form.addRow("Tags", self.d_tags_edit)
         form.addRow("Notes", self.d_notes_edit)
-        layout.addLayout(form)
 
-        layout.addWidget(QLabel("<b>Split Allocations</b> (Divide total amount into multiple categories):"))
+        self.d_form_component.add_content_widget(
+            QLabel("<b>Split Allocations</b> (Divide total amount into multiple categories):")
+        )
 
         self.splits_table = QTableWidget()
         self.splits_table.setColumnCount(2)
         self.splits_table.setHorizontalHeaderLabels(["Category", "Allocation Amount (₹)"])
         self.splits_table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        layout.addWidget(self.splits_table)
+        self.d_form_component.add_content_widget(self.splits_table, stretch=1)
 
         table_btns = QHBoxLayout()
         add_split_btn = QPushButton("+ Add Split Row")
@@ -769,14 +774,8 @@ class TransactionEntryDialog(QDialog):
         table_btns.addWidget(add_split_btn)
         table_btns.addWidget(remove_split_btn)
         table_btns.addStretch()
-        layout.addLayout(table_btns)
-
-        self.d_buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
-        )
-        self.d_buttons.accepted.connect(self._on_save_detailed)
-        self.d_buttons.rejected.connect(self.reject)
-        layout.addWidget(self.d_buttons)
+        self.d_form_component.add_content_layout(table_btns)
+        self.d_buttons = self.d_form_component.button_box
 
         if not self.event_id:
             self._add_split_row()

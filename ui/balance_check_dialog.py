@@ -1,7 +1,8 @@
 from PyQt6.QtWidgets import (
-    QDialog, QFormLayout, QComboBox, QLineEdit, QLabel, QDialogButtonBox, QFrame, QVBoxLayout
+    QDialog, QComboBox, QLineEdit, QLabel, QFrame, QVBoxLayout
 )
 from db import queries
+from ui.dialog_components import FormComponent
 
 
 class BalanceCheckDialog(QDialog):
@@ -34,16 +35,20 @@ class BalanceCheckDialog(QDialog):
         card_layout.addWidget(self.delta_label)
         card_layout.addWidget(self.status_label)
 
-        form = QFormLayout(self)
+        self.form_component = FormComponent(
+            self,
+            action_mode="close",
+        )
+        self.form_component.cancelled.connect(self.reject)
+        form = self.form_component.form
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.form_component)
+
         form.addRow("Select Account", self.account_combo)
         form.addRow("Actual Statement Balance", self.actual_edit)
         form.addRow("Discrepancy Analysis", self.card)
 
         self.account_combo.currentIndexChanged.connect(self._recalculate)
-
-        buttons = QDialogButtonBox(QDialogButtonBox.StandardButton.Close)
-        buttons.rejected.connect(self.reject)
-        form.addRow(buttons)
 
         if self.accounts:
             self._recalculate()

@@ -1,57 +1,21 @@
-from PyQt6.QtWidgets import QDialog, QVBoxLayout, QTableWidget, QTableWidgetItem, QHeaderView, QLabel, QPushButton
+from PyQt6.QtWidgets import QTableWidgetItem
 from PyQt6.QtCore import Qt
 from db import queries
+from ui.dialog_components import ReadOnlyTableDialog
 from utils.formatting import format_inr
 
-class AssetHistoryDialog(QDialog):
-    def __init__(self, asset_id: int, asset_name: str, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle(f"Asset History — {asset_name}")
-        self.setMinimumWidth(600)
-        self.setMinimumHeight(400)
-        self.asset_id = asset_id
 
-        layout = QVBoxLayout(self)
-        
-        title_lbl = QLabel(f"Transaction History: {asset_name}")
-        title_lbl.setStyleSheet("font-size: 16px; font-weight: bold; color: #FFFFFF;")
-        layout.addWidget(title_lbl)
-        
-        self.table = QTableWidget()
-        self.table.setColumnCount(4)
-        self.table.setHorizontalHeaderLabels(["Date", "Type", "Amount", "Notes / Merchant"])
-        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.ResizeMode.Stretch)
-        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeMode.ResizeToContents)
-        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeMode.ResizeToContents)
-        self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
-        self.table.setEditTriggers(QTableWidget.EditTrigger.NoEditTriggers)
-        self.table.setSelectionBehavior(QTableWidget.SelectionBehavior.SelectRows)
-        self.table.setSelectionMode(QTableWidget.SelectionMode.SingleSelection)
-        self.table.verticalHeader().setVisible(False)
-        self.table.setStyleSheet("""
-            QTableWidget {
-                background-color: #121815;
-                color: #E5E7EB;
-                border: 1px solid #23342B;
-                gridline-color: #1C2621;
-            }
-            QHeaderView::section {
-                background-color: #16201A;
-                color: #8892B0;
-                font-weight: bold;
-                border: none;
-                border-bottom: 1px solid #1C2621;
-                padding: 4px;
-            }
-        """)
-        
-        layout.addWidget(self.table)
-        
-        close_btn = QPushButton("Close")
-        close_btn.setObjectName("QuietButton")
-        close_btn.clicked.connect(self.accept)
-        layout.addWidget(close_btn, alignment=Qt.AlignmentFlag.AlignRight)
-        
+class AssetHistoryDialog(ReadOnlyTableDialog):
+    def __init__(self, asset_id: int, asset_name: str, parent=None):
+        super().__init__(
+            title=f"Asset History — {asset_name}",
+            heading=f"Transaction History: {asset_name}",
+            column_headers=["Date", "Type", "Amount", "Notes / Merchant"],
+            parent=parent,
+            minimum_size=(600, 400),
+            resize_to_contents_columns=(0, 1, 2),
+        )
+        self.asset_id = asset_id
         self._load_data()
         
     def _load_data(self):

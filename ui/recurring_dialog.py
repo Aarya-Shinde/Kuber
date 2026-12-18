@@ -1,8 +1,9 @@
 from PyQt6.QtWidgets import (
-    QDialog, QFormLayout, QLineEdit, QComboBox, QSpinBox, QDialogButtonBox, QMessageBox
+    QDialog, QLineEdit, QComboBox, QSpinBox, QVBoxLayout, QMessageBox
 )
 from db import queries
 from models import EventType
+from ui.dialog_components import FormComponent
 
 
 class AddRecurringBillDialog(QDialog):
@@ -44,7 +45,17 @@ class AddRecurringBillDialog(QDialog):
         self.type_combo.addItem("Investment (SIP)", EventType.INVESTMENT)
         self.type_combo.currentIndexChanged.connect(self._on_type_changed)
 
-        self.form = QFormLayout(self)
+        self.form_component = FormComponent(
+            self,
+            save_label="Save",
+            button_style="standard",
+        )
+        self.form_component.submit_requested.connect(self._on_save)
+        self.form_component.cancelled.connect(self.reject)
+        self.form = self.form_component.form
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.form_component)
+
         self.form.addRow("Bill / Commitment Name", self.name_edit)
         self.form.addRow("Monthly Amount (₹)", self.amount_edit)
         self.form.addRow("Due Day of Month", self.due_day_spin)
@@ -79,13 +90,6 @@ class AddRecurringBillDialog(QDialog):
                 if idx_t >= 0: self.type_combo.setCurrentIndex(idx_t)
 
         self._on_type_changed()
-
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
-        )
-        buttons.accepted.connect(self._on_save)
-        buttons.rejected.connect(self.reject)
-        self.form.addRow(buttons)
 
     def _on_type_changed(self):
         is_inv = (self.type_combo.currentData() == EventType.INVESTMENT)

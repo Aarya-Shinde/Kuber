@@ -7,13 +7,13 @@ Quick Add dialog. Fields shown/hidden based on event type:
 from datetime import date as date_cls
 
 from PyQt6.QtWidgets import (
-    QDialog, QFormLayout, QComboBox, QLineEdit, QDateEdit, QDialogButtonBox,
-    QMessageBox
+    QDialog, QComboBox, QLineEdit, QDateEdit, QVBoxLayout, QMessageBox
 )
 from PyQt6.QtCore import QDate
 
 from db import queries
 from models import EventType
+from ui.dialog_components import FormComponent
 
 
 class QuickAddDialog(QDialog):
@@ -61,7 +61,17 @@ class QuickAddDialog(QDialog):
         self.notes_edit = QLineEdit()
         self.notes_edit.setPlaceholderText("Optional details")
 
-        form = QFormLayout(self)
+        self.form_component = FormComponent(
+            self,
+            save_label="Save",
+            button_style="standard",
+        )
+        self.form_component.submit_requested.connect(self._on_save)
+        self.form_component.cancelled.connect(self.reject)
+        form = self.form_component.form
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.form_component)
+
         form.addRow("Type", self.type_combo)
         form.addRow("Date", self.date_edit)
         form.addRow("Amount", self.amount_edit)
@@ -85,13 +95,6 @@ class QuickAddDialog(QDialog):
             self.category_row_label: self.category_combo,
             self.asset_row_label: self.asset_combo,
         }
-
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
-        )
-        buttons.accepted.connect(self._on_save)
-        buttons.rejected.connect(self.reject)
-        form.addRow(buttons)
 
         self._on_type_changed(self.type_combo.currentText())
 

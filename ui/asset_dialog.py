@@ -1,11 +1,11 @@
 from datetime import date as date_cls
 from PyQt6.QtWidgets import (
-    QWidget, QFormLayout, QLineEdit, QComboBox, QDateEdit, QCheckBox, QPushButton,
-    QHBoxLayout, QMessageBox, QDialog, QVBoxLayout
+    QLineEdit, QComboBox, QDateEdit, QCheckBox, QMessageBox
 )
-from PyQt6.QtCore import QDate, pyqtSignal
+from PyQt6.QtCore import QDate
 from db import queries
 from models import EventType
+from ui.dialog_components import FormComponent, FormDialog
 from utils.asset_calculations import is_interest_bearing_asset, is_stock_asset
 
 ASSET_TYPES = [
@@ -25,12 +25,15 @@ ASSET_TYPES = [
 ]
 
 
-class AddAssetFormWidget(QWidget):
-    saved = pyqtSignal()
-    cancelled = pyqtSignal()
-
+class AddAssetFormWidget(FormComponent):
     def __init__(self, parent=None, show_funding_source=True):
-        super().__init__(parent)
+        super().__init__(
+            parent,
+            save_label="Save Asset",
+            form_spacing=8,
+            button_style="custom",
+        )
+        self.submit_requested.connect(self._on_save)
         self.show_funding_source = show_funding_source
 
         self.name_edit = QLineEdit()
@@ -68,9 +71,6 @@ class AddAssetFormWidget(QWidget):
         for acc in self.accounts:
             self.account_combo.addItem(f"{acc.name} (₹{queries.get_account_balance(acc.id):,.2f})", acc.id)
 
-        self.form = QFormLayout()
-        self.form.setContentsMargins(0, 0, 0, 0)
-        self.form.setSpacing(8)
         self.form.addRow("Name", self.name_edit)
         self.form.addRow("Type", self.type_combo)
         self.form.addRow("Quantity (shares)", self.quantity_edit)
@@ -86,24 +86,6 @@ class AddAssetFormWidget(QWidget):
             self.account_row_label = "From Account:"
             self.form.addRow(self.account_row_label, self.account_combo)
             self._set_account_row_visible(False)
-
-        btn_box = QHBoxLayout()
-        self.save_btn = QPushButton("Save Asset")
-        self.save_btn.setObjectName("PrimaryButton")
-        self.save_btn.clicked.connect(self._on_save)
-
-        cancel_btn = QPushButton("Cancel")
-        cancel_btn.setObjectName("QuietButton")
-        cancel_btn.clicked.connect(lambda: self.cancelled.emit())
-
-        btn_box.addWidget(cancel_btn)
-        btn_box.addWidget(self.save_btn)
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addLayout(self.form)
-        layout.addSpacing(10)
-        layout.addLayout(btn_box)
 
     def _set_field_visible(self, field, visible: bool):
         label = self.form.labelForField(field)
@@ -250,14 +232,15 @@ class AddAssetFormWidget(QWidget):
             self.save_btn.setEnabled(True)
 
 
-class AddAssetDialog(QDialog):
+class AddAssetDialog(FormDialog):
     def __init__(self, parent=None, show_funding_source=True):
-        super().__init__(parent)
-        self.setWindowTitle("Add Asset")
-        self.resize(360, 320)
-        layout = QVBoxLayout(self)
-        self.form = AddAssetFormWidget(self, show_funding_source=show_funding_source)
-        self.form.saved.connect(self.accept)
-        self.form.cancelled.connect(self.reject)
-        layout.addWidget(self.form)
+        super().__init__(
+            "Add Asset",
+            lambda dialog: AddAssetFormWidget(
+                dialog,
+                show_funding_source=show_funding_source,
+            ),
+            parent=parent,
+            size=(360, 320),
+        )
 

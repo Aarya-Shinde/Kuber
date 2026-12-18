@@ -1,7 +1,8 @@
 from PyQt6.QtWidgets import (
-    QDialog, QFormLayout, QLineEdit, QComboBox, QDialogButtonBox, QMessageBox
+    QDialog, QLineEdit, QComboBox, QVBoxLayout, QMessageBox
 )
 from db import queries
+from ui.dialog_components import FormComponent
 
 
 class AddShortcutPresetDialog(QDialog):
@@ -46,19 +47,22 @@ class AddShortcutPresetDialog(QDialog):
             if idx >= 0:
                 self.category_combo.setCurrentIndex(idx)
 
-        form = QFormLayout(self)
+        self.form_component = FormComponent(
+            self,
+            save_label="Save",
+            button_style="standard",
+        )
+        self.form_component.submit_requested.connect(self._on_save)
+        self.form_component.cancelled.connect(self.reject)
+        form = self.form_component.form
+        layout = QVBoxLayout(self)
+        layout.addWidget(self.form_component)
+
         form.addRow("Name", self.name_edit)
         form.addRow("Tag / Prefix", self.icon_edit)
         form.addRow("Default Amount", self.amount_edit)
         form.addRow("Account", self.account_combo)
         form.addRow("Category", self.category_combo)
-
-        buttons = QDialogButtonBox(
-            QDialogButtonBox.StandardButton.Save | QDialogButtonBox.StandardButton.Cancel
-        )
-        buttons.accepted.connect(self._on_save)
-        buttons.rejected.connect(self.reject)
-        form.addRow(buttons)
 
     def _on_save(self):
         name = self.name_edit.text().strip()

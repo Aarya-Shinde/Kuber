@@ -1,18 +1,15 @@
 from PyQt6.QtWidgets import (
-    QWidget, QFormLayout, QLineEdit, QComboBox, QPushButton, QHBoxLayout,
-    QMessageBox, QLabel, QDialog, QVBoxLayout
+    QLineEdit, QComboBox, QMessageBox, QLabel
 )
-from PyQt6.QtCore import pyqtSignal
 from db import queries
+from ui.dialog_components import FormComponent, FormDialog
 from models import AccountType
 
 
-class AddAccountFormWidget(QWidget):
-    saved = pyqtSignal()
-    cancelled = pyqtSignal()
-
+class AddAccountFormWidget(FormComponent):
     def __init__(self, parent=None):
-        super().__init__(parent)
+        super().__init__(parent, save_label="Save Account", button_style="custom")
+        self.submit_requested.connect(self._on_save)
 
         self.name_edit = QLineEdit()
         self.name_edit.setPlaceholderText("e.g. HDFC Salary, Cash Wallet, ICICI Credit Card")
@@ -27,31 +24,10 @@ class AddAccountFormWidget(QWidget):
         self.helper_label.setStyleSheet("color: #10B981; font-size: 12px;")
         self.helper_label.setWordWrap(True)
 
-        form = QFormLayout()
-        form.setContentsMargins(0, 0, 0, 0)
-        form.setSpacing(10)
-        form.addRow("Name", self.name_edit)
-        form.addRow("Type", self.type_combo)
-        form.addRow("Initial (₹)", self.balance_edit)
-        form.addRow("", self.helper_label)
-
-        btn_box = QHBoxLayout()
-        self.save_btn = QPushButton("Save Account")
-        self.save_btn.setObjectName("PrimaryButton")
-        self.save_btn.clicked.connect(self._on_save)
-
-        cancel_btn = QPushButton("Cancel")
-        cancel_btn.setObjectName("QuietButton")
-        cancel_btn.clicked.connect(lambda: self.cancelled.emit())
-
-        btn_box.addWidget(cancel_btn)
-        btn_box.addWidget(self.save_btn)
-
-        layout = QVBoxLayout(self)
-        layout.setContentsMargins(0, 0, 0, 0)
-        layout.addLayout(form)
-        layout.addSpacing(10)
-        layout.addLayout(btn_box)
+        self.form.addRow("Name", self.name_edit)
+        self.form.addRow("Type", self.type_combo)
+        self.form.addRow("Initial (₹)", self.balance_edit)
+        self.form.addRow("", self.helper_label)
 
         self._on_type_changed(self.type_combo.currentText())
 
@@ -86,13 +62,11 @@ class AddAccountFormWidget(QWidget):
             self.save_btn.setEnabled(True)
 
 
-class AddAccountDialog(QDialog):
+class AddAccountDialog(FormDialog):
     def __init__(self, parent=None):
-        super().__init__(parent)
-        self.setWindowTitle("Add Account")
-        self.resize(340, 260)
-        layout = QVBoxLayout(self)
-        self.form = AddAccountFormWidget(self)
-        self.form.saved.connect(self.accept)
-        self.form.cancelled.connect(self.reject)
-        layout.addWidget(self.form)
+        super().__init__(
+            "Add Account",
+            AddAccountFormWidget,
+            parent=parent,
+            size=(340, 260),
+        )
