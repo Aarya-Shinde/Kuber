@@ -1,11 +1,12 @@
 from datetime import date as date_cls
 from PyQt6.QtWidgets import (
-    QWidget, QFormLayout, QLineEdit, QComboBox, QDateEdit, QPushButton,
+    QWidget, QFormLayout, QLineEdit, QComboBox, QDateEdit, QCheckBox, QPushButton,
     QHBoxLayout, QMessageBox, QDialog, QVBoxLayout
 )
 from PyQt6.QtCore import QDate, pyqtSignal
 from db import queries
 from models import EventType
+from utils.asset_calculations import is_interest_bearing_asset, is_stock_asset
 
 ASSET_TYPES = [
     "Fixed Deposit (FD)",
@@ -37,9 +38,17 @@ class AddAssetFormWidget(QWidget):
 
         self.type_combo = QComboBox()
         self.type_combo.addItems(ASSET_TYPES)
+        self.type_combo.currentTextChanged.connect(self._on_asset_type_changed)
 
         self.purchase_value_edit = QLineEdit()
         self.purchase_value_edit.setPlaceholderText("What you paid")
+
+        self.quantity_edit = QLineEdit()
+        self.quantity_edit.setPlaceholderText("Number of shares or units")
+
+        self.interest_rate_edit = QLineEdit()
+        self.interest_rate_edit.setPlaceholderText("Annual interest rate (e.g. 7.25)")
+        self.compound_interest_check = QCheckBox("Use quarterly compounding")
 
         self.purchase_date_edit = QDateEdit(QDate.currentDate())
         self.purchase_date_edit.setCalendarPopup(True)
@@ -64,9 +73,13 @@ class AddAssetFormWidget(QWidget):
         self.form.setSpacing(8)
         self.form.addRow("Name", self.name_edit)
         self.form.addRow("Type", self.type_combo)
+        self.form.addRow("Quantity (shares)", self.quantity_edit)
         self.form.addRow("Purchase (₹)", self.purchase_value_edit)
         self.form.addRow("Date", self.purchase_date_edit)
         self.form.addRow("Current (₹)", self.current_value_edit)
+        self.form.addRow("Annual Interest (%)", self.interest_rate_edit)
+        self.form.addRow("Interest Calculation", self.compound_interest_check)
+        self._on_asset_type_changed(self.type_combo.currentText())
 
         if self.show_funding_source:
             self.form.addRow("Funding:", self.funding_combo)
@@ -92,6 +105,18 @@ class AddAssetFormWidget(QWidget):
         layout.addSpacing(10)
         layout.addLayout(btn_box)
 
+    def _set_field_visible(self, field, visible: bool):
+        label = self.form.labelForField(field)
+        if label:
+            label.setVisible(visible)
+        field.setVisible(visible)
+
+    def _on_asset_type_changed(self, asset_type: str):
+        self._set_field_visible(self.quantity_edit, is_stock_asset(asset_type))
+        show_interest = is_interest_bearing_asset(asset_type)
+        self._set_field_visible(self.interest_rate_edit, show_interest)
+        self._set_field_visible(self.compound_interest_check, show_interest)
+
     def _on_funding_changed(self, index: int):
         self._set_account_row_visible(index == 1)
 
@@ -106,6 +131,9 @@ class AddAssetFormWidget(QWidget):
     def reset_fields(self):
         self.name_edit.clear()
         self.purchase_value_edit.clear()
+        self.quantity_edit.clear()
+        self.interest_rate_edit.clear()
+        self.compound_interest_check.setChecked(False)
         self.current_value_edit.clear()
         self.purchase_date_edit.setDate(QDate.currentDate())
         if self.show_funding_source:
@@ -137,6 +165,31 @@ class AddAssetFormWidget(QWidget):
         else:
             current_value = purchase_value
 
+        quantity = None
+        if is_stock_asset(self.type_combo.currentText()):
+            quantity_text = self.quantity_edit.text().strip()
+            if quantity_text:
+                try:
+                    quantity = float(quantity_text)
+                    if quantity <= 0:
+                        raise ValueError
+                except ValueError:
+                    QMessageBox.warning(self, "Invalid quantity", "Enter a positive number of shares or units.")
+                    return
+
+        interest_rate = None
+        compound_interest = False
+        if is_interest_bearing_asset(self.type_combo.currentText()):
+            interest_rate_text = self.interest_rate_edit.text().strip()
+            try:
+                interest_rate = float(interest_rate_text)
+                if interest_rate < 0:
+                    raise ValueError
+            except ValueError:
+                QMessageBox.warning(self, "Invalid interest rate", "Enter a non-negative annual interest rate.")
+                return
+            compound_interest = self.compound_interest_check.isChecked()
+
         p_date = self.purchase_date_edit.date().toPyDate()
 
         funding_index = 0
@@ -162,7 +215,10 @@ class AddAssetFormWidget(QWidget):
                     asset_type=self.type_combo.currentText(),
                     purchase_value=initial_pv,
                     purchase_date=p_date,
-                    current_value=initial_cv
+                    current_value=initial_cv,
+                    quantity=quantity,
+                    interest_rate=interest_rate,
+                    compound_interest=compound_interest,
                 )
                 queries.add_detailed_event(
                     account_id=account_id,
@@ -183,7 +239,10 @@ class AddAssetFormWidget(QWidget):
                     asset_type=self.type_combo.currentText(),
                     purchase_value=purchase_value,
                     purchase_date=p_date,
-                    current_value=current_value
+                    current_value=current_value,
+                    quantity=quantity,
+                    interest_rate=interest_rate,
+                    compound_interest=compound_interest,
                 )
             self.saved.emit()
         except Exception as err:

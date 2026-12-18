@@ -163,7 +163,16 @@ def update_category_parent(category_id: int, new_parent_id: int | None):
 
 
 
-def add_asset(name: str, asset_type: str, purchase_value: float, purchase_date, current_value: float | None = None) -> int:
+def add_asset(
+    name: str,
+    asset_type: str,
+    purchase_value: float,
+    purchase_date,
+    current_value: float | None = None,
+    quantity: float | None = None,
+    interest_rate: float | None = None,
+    compound_interest: bool = False,
+) -> int:
     session = get_session()
     try:
         asset = Asset(
@@ -172,6 +181,9 @@ def add_asset(name: str, asset_type: str, purchase_value: float, purchase_date, 
             purchase_value=purchase_value,
             current_value=current_value if current_value is not None else purchase_value,
             purchase_date=purchase_date,
+            quantity=quantity,
+            interest_rate=interest_rate,
+            compound_interest=compound_interest,
         )
         session.add(asset)
         session.commit()
@@ -217,7 +229,16 @@ def update_asset_value(asset_id: int, new_value: float):
         session.close()
 
 
-def update_asset_details(asset_id: int, name: str, asset_type: str, purchase_value: float, current_value: float):
+def update_asset_details(
+    asset_id: int,
+    name: str,
+    asset_type: str,
+    purchase_value: float,
+    current_value: float,
+    quantity: float | None = None,
+    interest_rate: float | None = None,
+    compound_interest: bool = False,
+):
     session = get_session()
     try:
         asset = session.get(Asset, asset_id)
@@ -227,6 +248,9 @@ def update_asset_details(asset_id: int, name: str, asset_type: str, purchase_val
         asset.type = asset_type.strip()
         asset.purchase_value = purchase_value
         asset.current_value = current_value
+        asset.quantity = quantity
+        asset.interest_rate = interest_rate
+        asset.compound_interest = compound_interest
         session.commit()
     finally:
         session.close()

@@ -55,6 +55,9 @@ class Asset(Base):
     current_value = Column(Float, nullable=False)
     purchase_date = Column(Date, nullable=False)
     is_liquidated = Column(Boolean, default=False)
+    quantity = Column(Float, nullable=True)
+    interest_rate = Column(Float, nullable=True)
+    compound_interest = Column(Boolean, nullable=False, default=False)
 
 
 class ShortcutPreset(Base):

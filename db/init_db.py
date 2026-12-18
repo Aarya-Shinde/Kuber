@@ -27,9 +27,18 @@ def init_db():
 
     if "assets" in inspector.get_table_names():
         asset_cols = [c["name"] for c in inspector.get_columns("assets")]
-        if "is_liquidated" not in asset_cols:
-            with engine.begin() as conn:
-                conn.execute(text("ALTER TABLE assets ADD COLUMN is_liquidated BOOLEAN DEFAULT 0;"))
+        missing_asset_columns = {
+            "is_liquidated": "BOOLEAN DEFAULT 0",
+            "quantity": "FLOAT",
+            "interest_rate": "FLOAT",
+            "compound_interest": "BOOLEAN NOT NULL DEFAULT 0",
+        }
+        with engine.begin() as conn:
+            for column_name, column_type in missing_asset_columns.items():
+                if column_name not in asset_cols:
+                    conn.execute(text(
+                        f"ALTER TABLE assets ADD COLUMN {column_name} {column_type};"
+                    ))
 
 
 def get_session():

@@ -1,11 +1,17 @@
 from datetime import date
 from PyQt6.QtWidgets import (
     QDialog, QFormLayout, QLineEdit, QDialogButtonBox, QMessageBox,
-    QComboBox, QLabel, QVBoxLayout, QHBoxLayout, QPushButton
+    QComboBox, QCheckBox, QLabel, QVBoxLayout, QHBoxLayout, QPushButton
 )
 from PyQt6.QtCore import Qt
 from db import queries
 from models import EventType, Allocation
+from ui.asset_dialog import ASSET_TYPES
+from utils.asset_calculations import (
+    calculate_maturity_value,
+    is_interest_bearing_asset,
+    is_stock_asset,
+)
 
 
 class UpdateAssetValueDialog(QDialog):
@@ -47,13 +53,13 @@ class EditAssetDialog(QDialog):
         layout = QVBoxLayout(self)
         layout.setSpacing(12)
 
-        form = QFormLayout()
-        form.setSpacing(10)
+        self.form = QFormLayout()
+        self.form.setSpacing(10)
 
         self.name_edit = QLineEdit(asset.name)
 
         self.type_combo = QComboBox()
-        types = ["Mutual Fund", "Fixed Deposit", "Stocks / Equity", "Gold / Precious Metals", "Real Estate", "Crypto", "Other"]
+        types = list(ASSET_TYPES)
         for t in types:
             self.type_combo.addItem(t)
         if asset.type in types:
@@ -64,13 +70,28 @@ class EditAssetDialog(QDialog):
 
         self.purchase_edit = QLineEdit(str(asset.purchase_value))
         self.current_edit = QLineEdit(str(asset.current_value))
+        self.quantity_edit = QLineEdit(
+            "" if asset.quantity is None else f"{asset.quantity:g}"
+        )
+        self.quantity_edit.setPlaceholderText("Number of shares or units")
+        self.interest_rate_edit = QLineEdit(
+            "" if asset.interest_rate is None else f"{asset.interest_rate:g}"
+        )
+        self.interest_rate_edit.setPlaceholderText("Annual interest rate (%)")
+        self.compound_interest_check = QCheckBox("Use quarterly compounding")
+        self.compound_interest_check.setChecked(bool(asset.compound_interest))
+        self.type_combo.currentTextChanged.connect(self._on_asset_type_changed)
 
-        form.addRow("Asset Name:", self.name_edit)
-        form.addRow("Asset Type:", self.type_combo)
-        form.addRow("Invested Cost (₹):", self.purchase_edit)
-        form.addRow("Current Value (₹):", self.current_edit)
+        self.form.addRow("Asset Name:", self.name_edit)
+        self.form.addRow("Asset Type:", self.type_combo)
+        self.form.addRow("Quantity (shares):", self.quantity_edit)
+        self.form.addRow("Invested Cost (₹):", self.purchase_edit)
+        self.form.addRow("Current Value (₹):", self.current_edit)
+        self.form.addRow("Annual Interest (%):", self.interest_rate_edit)
+        self.form.addRow("Interest Calculation:", self.compound_interest_check)
+        self._on_asset_type_changed(self.type_combo.currentText())
 
-        layout.addLayout(form)
+        layout.addLayout(self.form)
 
         btn_box = QHBoxLayout()
         cancel_btn = QPushButton("Cancel")
@@ -86,6 +107,18 @@ class EditAssetDialog(QDialog):
         btn_box.addWidget(cancel_btn)
         btn_box.addWidget(save_btn)
         layout.addLayout(btn_box)
+
+    def _set_field_visible(self, form: QFormLayout, field, visible: bool):
+        label = form.labelForField(field)
+        if label:
+            label.setVisible(visible)
+        field.setVisible(visible)
+
+    def _on_asset_type_changed(self, asset_type: str):
+        self._set_field_visible(self.form, self.quantity_edit, is_stock_asset(asset_type))
+        show_interest = is_interest_bearing_asset(asset_type)
+        self._set_field_visible(self.form, self.interest_rate_edit, show_interest)
+        self._set_field_visible(self.form, self.compound_interest_check, show_interest)
 
     def _on_save(self):
         name = self.name_edit.text().strip()
@@ -103,7 +136,46 @@ class EditAssetDialog(QDialog):
             return
 
         asset_type = self.type_combo.currentText()
-        queries.update_asset_details(self.asset.id, name, asset_type, purchase_val, current_val)
+        quantity = self.asset.quantity
+        if is_stock_asset(asset_type):
+            quantity_text = self.quantity_edit.text().strip()
+            if quantity_text:
+                try:
+                    quantity = float(quantity_text)
+                    if quantity <= 0:
+                        raise ValueError
+                except ValueError:
+                    QMessageBox.warning(self, "Invalid Quantity", "Enter a positive number of shares or units.")
+                    return
+            else:
+                quantity = None
+
+        interest_rate = self.asset.interest_rate
+        compound_interest = bool(self.asset.compound_interest)
+        if is_interest_bearing_asset(asset_type):
+            interest_rate_text = self.interest_rate_edit.text().strip()
+            if interest_rate_text:
+                try:
+                    interest_rate = float(interest_rate_text)
+                    if interest_rate < 0:
+                        raise ValueError
+                except ValueError:
+                    QMessageBox.warning(self, "Invalid Interest Rate", "Enter a non-negative annual interest rate.")
+                    return
+            else:
+                interest_rate = None
+            compound_interest = self.compound_interest_check.isChecked()
+
+        queries.update_asset_details(
+            self.asset.id,
+            name,
+            asset_type,
+            purchase_val,
+            current_val,
+            quantity=quantity,
+            interest_rate=interest_rate,
+            compound_interest=compound_interest,
+        )
         self.accept()
 
 
@@ -134,13 +206,32 @@ class SellAssetDialog(QDialog):
         for acc in self.accounts:
             self.account_combo.addItem(f"{acc.name} (₹{queries.get_account_balance(acc.id):,.2f})", acc.id)
 
-        self.amount_edit = QLineEdit(str(asset.current_value))
+        estimated_maturity_value = None
+        if is_interest_bearing_asset(asset.type) and asset.interest_rate is not None:
+            estimated_maturity_value = calculate_maturity_value(
+                principal=asset.purchase_value,
+                annual_interest_rate=asset.interest_rate,
+                start_date=asset.purchase_date,
+                end_date=date.today(),
+                compound_interest=bool(asset.compound_interest),
+            )
+        initial_amount = (
+            estimated_maturity_value
+            if estimated_maturity_value is not None
+            else asset.current_value
+        )
+        self.amount_edit = QLineEdit(f"{initial_amount:.2f}")
         self.amount_edit.setPlaceholderText("Final sale or maturity proceeds")
 
         self.notes_edit = QLineEdit(f"Sold / redeemed asset: {asset.name}")
 
         form.addRow("Deposit To Account:", self.account_combo)
-        form.addRow("Sale / Maturity Amount (₹):", self.amount_edit)
+        amount_label = (
+            "Estimated Maturity Amount (₹):"
+            if estimated_maturity_value is not None
+            else "Sale / Maturity Amount (₹):"
+        )
+        form.addRow(amount_label, self.amount_edit)
         form.addRow("Notes:", self.notes_edit)
         layout.addLayout(form)
 

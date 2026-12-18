@@ -13,6 +13,7 @@ from ui.asset_dialog import AddAssetFormWidget
 from ui.update_asset_value_dialog import UpdateAssetValueDialog, SellAssetDialog, EditAssetDialog
 from ui.asset_history_dialog import AssetHistoryDialog
 from ui.right_panel import RightDrawerPanel
+from utils.asset_calculations import is_stock_asset
 from utils.formatting import format_inr
 
 
@@ -116,8 +117,8 @@ class AssetsTab(QWidget):
         table_v_layout.addWidget(self.empty_label)
 
         self.tree_widget = QTreeWidget()
-        self.tree_widget.setColumnCount(6)
-        self.tree_widget.setHeaderLabels(["Name", "Type", "Invested", "Current Value", "Gain / Loss", ""])
+        self.tree_widget.setColumnCount(7)
+        self.tree_widget.setHeaderLabels(["Name", "Type", "Quantity", "Invested", "Current Value", "Gain / Loss", ""])
         self.tree_widget.setRootIsDecorated(True)
         self.tree_widget.setIndentation(20)
         self.tree_widget.setAnimated(True)
@@ -131,8 +132,9 @@ class AssetsTab(QWidget):
         self.tree_widget.header().setSectionResizeMode(2, QHeaderView.ResizeMode.ResizeToContents)
         self.tree_widget.header().setSectionResizeMode(3, QHeaderView.ResizeMode.ResizeToContents)
         self.tree_widget.header().setSectionResizeMode(4, QHeaderView.ResizeMode.ResizeToContents)
-        self.tree_widget.header().setSectionResizeMode(5, QHeaderView.ResizeMode.Fixed)
-        self.tree_widget.setColumnWidth(5, 45)
+        self.tree_widget.header().setSectionResizeMode(5, QHeaderView.ResizeMode.ResizeToContents)
+        self.tree_widget.header().setSectionResizeMode(6, QHeaderView.ResizeMode.Fixed)
+        self.tree_widget.setColumnWidth(6, 45)
 
         self.tree_widget.setStyleSheet("""
             QTreeWidget {
@@ -267,21 +269,22 @@ class AssetsTab(QWidget):
             group_item = QTreeWidgetItem([
                 f"{asset_type.upper()} ({len(type_assets)})",
                 "",
+                "",
                 format_inr(type_inv),
                 format_inr(type_cur),
                 f"{type_sign}{format_inr(type_gain)} ({type_sign}{type_pct:.1f}%)",
                 ""
             ])
             group_item.setFlags(Qt.ItemFlag.ItemIsEnabled)
-            for col in (2, 3, 4):
+            for col in (3, 4, 5):
                 group_item.setTextAlignment(col, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
             
             font = QFont("Segoe UI", 11, QFont.Weight.Bold)
-            for col in range(6):
+            for col in range(7):
                 group_item.setFont(col, font)
                 group_item.setBackground(col, Qt.GlobalColor.transparent)
             group_item.setForeground(0, Qt.GlobalColor.white)
-            group_item.setForeground(4, Qt.GlobalColor.green if type_gain >= 0 else Qt.GlobalColor.red)
+            group_item.setForeground(5, Qt.GlobalColor.green if type_gain >= 0 else Qt.GlobalColor.red)
 
             self.tree_widget.addTopLevelItem(group_item)
 
@@ -294,29 +297,34 @@ class AssetsTab(QWidget):
                 if getattr(asset, 'is_liquidated', False):
                     disp_name = f"{asset.name} (Liquidated)"
 
+                quantity_text = ""
+                if is_stock_asset(asset.type) and asset.quantity is not None:
+                    quantity_text = f"{asset.quantity:,.4f}".rstrip("0").rstrip(".")
+
                 item = QTreeWidgetItem([
                     disp_name,
                     asset.type,
+                    quantity_text,
                     format_inr(asset.purchase_value),
                     format_inr(asset.current_value),
                     f"{a_sign}{format_inr(a_gain)} ({a_sign}{a_pct:.1f}%)",
                     ""
                 ])
                 item.setData(0, Qt.ItemDataRole.UserRole, asset.id)
-                for col in (2, 3, 4):
+                for col in (2, 3, 4, 5):
                     item.setTextAlignment(col, Qt.AlignmentFlag.AlignRight | Qt.AlignmentFlag.AlignVCenter)
 
                 if getattr(asset, 'is_liquidated', False):
                     item.setForeground(0, Qt.GlobalColor.gray)
-                    item.setForeground(4, Qt.GlobalColor.gray)
+                    item.setForeground(5, Qt.GlobalColor.gray)
                 elif a_gain >= 0:
-                    item.setForeground(4, Qt.GlobalColor.green)
+                    item.setForeground(5, Qt.GlobalColor.green)
                 else:
-                    item.setForeground(4, Qt.GlobalColor.red)
+                    item.setForeground(5, Qt.GlobalColor.red)
 
                 group_item.addChild(item)
 
-                # Add interactive options menu button in col 5
+                # Add interactive options menu button in the final column
                 opt_btn = QPushButton("⋮")
                 opt_btn.setCursor(Qt.CursorShape.PointingHandCursor)
                 opt_btn.setFocusPolicy(Qt.FocusPolicy.NoFocus)
@@ -336,7 +344,7 @@ class AssetsTab(QWidget):
                     }
                 """)
                 opt_btn.clicked.connect(lambda checked=False, aid=asset.id, b=opt_btn: self._show_asset_options(aid, b))
-                self.tree_widget.setItemWidget(item, 5, opt_btn)
+                self.tree_widget.setItemWidget(item, 6, opt_btn)
 
         self.tree_widget.expandAll()
 

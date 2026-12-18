@@ -293,6 +293,8 @@ The Accounts tab (`ui/accounts_tab.py`) organizes financial liquidity into intui
 ### 7.4. Asset Portfolio & XIRR Yield Analytics
 The Asset Portfolio tab (`ui/assets_tab.py`) tracks long-term wealth appreciation:
 * **Diverse Asset Support**: Purpose-built tracking for Nifty 50 Index Funds, direct equity stocks, Sovereign Gold Bonds (SGBs), physical precious metals, and real estate property.
+* **Stock Quantities**: Stocks and equity assets support an editable share quantity shown in the portfolio table.
+* **FD/RD Maturity Estimates**: Enter an annual interest rate for fixed and recurring deposits. The liquidation form estimates proceeds from the invested amount and days held, using simple interest by default or optional quarterly compounding; the final payout remains editable.
 * **XIRR Annualized Yields**: Computes true Extended Internal Rate of Return (XIRR) annualized growth percentages by evaluating historical purchase dates, initial capital invested, and current market revaluations.
 
 ### 7.5. Financial Calendar & Cash Flow Visualizations
