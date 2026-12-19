@@ -1090,6 +1090,83 @@ def get_monthly_cashflow() -> list[dict]:
         session.close()
 
 
+def get_investment_dashboard_data() -> dict:
+    session = get_session()
+    try:
+        events = session.query(FinancialEvent).options(
+            joinedload(FinancialEvent.allocations)
+        ).filter(
+            FinancialEvent.date <= date_cls.today()
+        ).order_by(FinancialEvent.date, FinancialEvent.id).all()
+
+        monthly_investments = {}
+        monthly_liquidation_income = {}
+        for event in events:
+            month = str(event.date)[:7]
+            event_type = event.event_type.value if hasattr(event.event_type, "value") else str(event.event_type)
+
+            for allocation in event.allocations:
+                amount = allocation.amount or 0.0
+                if event_type == EventType.INVESTMENT.value and allocation.asset_id is not None:
+                    monthly_investments[month] = monthly_investments.get(month, 0.0) + amount
+                elif (
+                    event_type == EventType.INCOME.value
+                    and allocation.asset_id is not None
+                    and (event.merchant_name or "").startswith("Asset Return Yield (")
+                ):
+                    monthly_liquidation_income[month] = (
+                        monthly_liquidation_income.get(month, 0.0) + amount
+                    )
+
+        current_month = date_cls.today().strftime("%Y-%m")
+        known_months = (
+            set(monthly_investments)
+            | set(monthly_liquidation_income)
+            | {current_month}
+        )
+        start_year, start_month = min(known_months).split("-")
+        year, month_number = int(start_year), int(start_month)
+        monthly_data = []
+
+        while (year, month_number) <= (date_cls.today().year, date_cls.today().month):
+            month = f"{year:04d}-{month_number:02d}"
+            monthly_data.append({
+                "month": month,
+                "investment": monthly_investments.get(month, 0.0),
+                "liquidation_income": monthly_liquidation_income.get(month, 0.0),
+            })
+            if month_number == 12:
+                year += 1
+                month_number = 1
+            else:
+                month_number += 1
+
+        assets = session.query(Asset).filter(
+            or_(Asset.is_liquidated == False, Asset.is_liquidated.is_(None))  # noqa: E712
+        ).all()
+        invested_by_type = {}
+        for asset in assets:
+            amount = asset.purchase_value or 0.0
+            if amount > 0:
+                asset_type = asset.type or "Other"
+                invested_by_type[asset_type] = invested_by_type.get(asset_type, 0.0) + amount
+
+        distribution = [
+            {"name": asset_type, "amount": amount}
+            for asset_type, amount in sorted(
+                invested_by_type.items(),
+                key=lambda item: item[1],
+                reverse=True,
+            )
+        ]
+        return {
+            "monthly": monthly_data,
+            "distribution": distribution,
+        }
+    finally:
+        session.close()
+
+
 def get_portfolio_summary() -> dict:
     session = get_session()
     try:

@@ -9,6 +9,7 @@ from ui.stock_chart_widget import StockChartWidget
 from ui.pie_chart_widget import CategoryPieChartWidget, IncomePieChartWidget
 from ui.net_worth_chart_widget import NetWorthChartWidget
 from ui.monthly_bar_chart_widget import MonthlyBarChartWidget
+from ui.savings_investment_chart_widget import SavingsInvestmentChartWidget
 from ui.recurring_dialog import AddRecurringBillDialog
 from utils.formatting import format_inr
 from utils import icons
@@ -157,7 +158,16 @@ class DashboardTab(QWidget):
 
         self.content_layout.addLayout(row4_layout)
 
-        # Row 5: Monthly Budget vs Actual Spending Comparison Bar Chart
+            # Row 5: Monthly Investments and Current Asset Distribution
+        self.savings_investment_group = QFrame()
+        self.savings_investment_group.setObjectName("CardPanel")
+        savings_investment_box = QVBoxLayout(self.savings_investment_group)
+        savings_investment_box.setContentsMargins(14, 12, 14, 12)
+        self.savings_investment_widget = SavingsInvestmentChartWidget()
+        savings_investment_box.addWidget(self.savings_investment_widget)
+        self.content_layout.addWidget(self.savings_investment_group)
+
+        # Row 6: Monthly Budget vs Actual Spending Comparison Bar Chart
         self.monthly_bar_group = QFrame()
         self.monthly_bar_group.setObjectName("CardPanel")
         bar_box = QVBoxLayout(self.monthly_bar_group)
@@ -166,7 +176,7 @@ class DashboardTab(QWidget):
         bar_box.addWidget(self.monthly_bar_widget)
         self.content_layout.addWidget(self.monthly_bar_group)
 
-        # Row 6: Sankey Cash Flow Diagram (Follow The Money)
+        # Row 7: Sankey Cash Flow Diagram (Follow The Money)
         self.sankey_group = QFrame()
         self.sankey_group.setObjectName("CardPanel")
         sankey_box = QVBoxLayout(self.sankey_group)
@@ -176,7 +186,7 @@ class DashboardTab(QWidget):
         sankey_box.addWidget(self.sankey_widget)
         self.content_layout.addWidget(self.sankey_group)
 
-        # Row 6: Monthly Cash Flow History
+        # Row 8: Monthly Cash Flow History
         self.cashflow_group = QFrame()
         self.cashflow_group.setObjectName("CardPanel")
         self.cashflow_layout = QVBoxLayout(self.cashflow_group)
@@ -236,6 +246,7 @@ class DashboardTab(QWidget):
         self.stock_chart_widget.refresh()
         self.pie_chart_widget.refresh()
         self.income_pie_widget.refresh()
+        self.savings_investment_widget.refresh()
         self.monthly_bar_widget.refresh()
         self._refresh_radar()
         self._refresh_recent_tx()
