@@ -75,11 +75,21 @@ class _ReleaseAssetParser(HTMLParser):
             self._asset = None
 
 
-def _find_release_installer(assets: list[dict]) -> dict | None:
-    for extension in (".exe", ".msi"):
+def _find_release_installer(
+    assets: list[dict],
+    preferred_extension: str = ".exe",
+) -> dict | None:
+    fallback_extension = ".msi" if preferred_extension == ".exe" else ".exe"
+    for extension in (preferred_extension, fallback_extension):
         for asset in assets:
             name = asset["name"].lower()
-            if name.startswith("kuber-setup") and name.endswith(extension):
+            is_setup_exe = extension == ".exe" and name.startswith("kuber-setup")
+            is_setup_msi = (
+                extension == ".msi"
+                and name.startswith("kuber-v")
+                and name.endswith("-x64.msi")
+            )
+            if is_setup_exe or is_setup_msi:
                 return asset
 
     for asset in assets:
@@ -88,7 +98,9 @@ def _find_release_installer(assets: list[dict]) -> dict | None:
     return None
 
 
-def _fetch_latest_release() -> tuple[str, str, dict | None]:
+def _fetch_latest_release(
+    preferred_extension: str = ".exe",
+) -> tuple[str, str, dict | None]:
     request = urllib.request.Request(
         GITHUB_RELEASES_URL,
         headers={"User-Agent": "Kuber-App", "Accept": "text/html"},
@@ -116,7 +128,98 @@ def _fetch_latest_release() -> tuple[str, str, dict | None]:
         parser = _ReleaseAssetParser()
         parser.feed(response.read().decode("utf-8", errors="replace"))
 
-    return remote_version, release_url, _find_release_installer(parser.assets)
+    return (
+        remote_version,
+        release_url,
+        _find_release_installer(parser.assets, preferred_extension),
+    )
+
+
+def _get_installed_package_extension() -> str:
+    if not getattr(sys, "frozen", False):
+        return ".exe"
+
+    try:
+        import winreg
+    except ImportError:
+        return ".exe"
+
+    install_dir = os.path.normcase(os.path.normpath(_get_install_dir()))
+    uninstall_path = r"SOFTWARE\Microsoft\Windows\CurrentVersion\Uninstall"
+    registry_views = (
+        getattr(winreg, "KEY_WOW64_64KEY", 0),
+        getattr(winreg, "KEY_WOW64_32KEY", 0),
+    )
+    registry_roots = (winreg.HKEY_LOCAL_MACHINE, winreg.HKEY_CURRENT_USER)
+
+    for root in registry_roots:
+        for view in registry_views:
+            try:
+                root_key = winreg.OpenKey(
+                    root,
+                    uninstall_path,
+                    0,
+                    winreg.KEY_READ | view,
+                )
+            except OSError:
+                continue
+
+            with root_key:
+                index = 0
+                while True:
+                    try:
+                        subkey_name = winreg.EnumKey(root_key, index)
+                    except OSError:
+                        break
+                    index += 1
+
+                    try:
+                        product_key = winreg.OpenKey(root_key, subkey_name)
+                    except OSError:
+                        continue
+
+                    with product_key:
+                        try:
+                            display_name = winreg.QueryValueEx(
+                                product_key, "DisplayName"
+                            )[0]
+                            is_windows_installer = winreg.QueryValueEx(
+                                product_key, "WindowsInstaller"
+                            )[0] == 1
+                        except OSError:
+                            continue
+
+                        if display_name != "Kuber" or not is_windows_installer:
+                            continue
+
+                        try:
+                            registered_dir = winreg.QueryValueEx(
+                                product_key, "InstallLocation"
+                            )[0]
+                        except OSError:
+                            registered_dir = ""
+
+                        if registered_dir:
+                            registered_dir = os.path.normcase(
+                                os.path.normpath(registered_dir)
+                            )
+                            if registered_dir == install_dir:
+                                return ".msi"
+                        else:
+                            program_files = (
+                                os.environ.get("ProgramW6432")
+                                or os.environ.get("ProgramFiles")
+                                or r"C:\Program Files"
+                            )
+                            default_msi_dir = os.path.normcase(
+                                os.path.normpath(
+                                    os.path.join(program_files, "Kuber")
+                                )
+                            )
+                            if install_dir == default_msi_dir:
+                                return ".msi"
+
+    return ".exe"
 
 
 class UpdateCheckerWorker(QThread):
@@ -128,8 +231,15 @@ class UpdateCheckerWorker(QThread):
     def run(self):
         print(f"[Update Checker] Starting update check. Current version: {APP_VERSION}")
         try:
+            preferred_extension = _get_installed_package_extension()
+            print(
+                f"[Update Checker] Matching installed package type: "
+                f"{preferred_extension}"
+            )
             print("[Update Checker] Fetching latest published GitHub release...")
-            remote_ver, release_url, installer = _fetch_latest_release()
+            remote_ver, release_url, installer = _fetch_latest_release(
+                preferred_extension
+            )
             if not is_update_available(APP_VERSION, remote_ver):
                 print(f"[Update Checker] Already up to date (latest: {remote_ver})")
                 self.no_update.emit(remote_ver)
@@ -268,15 +378,21 @@ class UpdateInstaller(QObject):
 
         if extension == ".exe":
             lines.extend([
-                f"    $installer = Start-Process -FilePath {package} -Wait -PassThru",
+                f"    $appDir = {_powershell_quote(_get_install_dir())}",
+                f"    $packagePath = {package}",
+                "    $arguments = '/SILENT /SUPPRESSMSGBOXES /NORESTART /SP- /DIR=\"' + $appDir + '\"'",
+                "    $installer = Start-Process -FilePath $packagePath -ArgumentList $arguments -Wait -PassThru",
                 "    if ($installer.ExitCode -ne 0) { throw \"Installer exited with code $($installer.ExitCode).\" }",
+                "    Start-Process -FilePath (Join-Path $appDir 'Kuber.exe') -WorkingDirectory $appDir",
             ])
         elif extension == ".msi":
             lines.extend([
+                f"    $appDir = {_powershell_quote(_get_install_dir())}",
                 f"    $packagePath = {package}",
-                '    $arguments = \'/i "\' + $packagePath + \'"\'',
+                '    $arguments = \'/i "\' + $packagePath + \'" /qn /norestart\'',
                 "    $installer = Start-Process -FilePath 'msiexec.exe' -ArgumentList $arguments -Wait -PassThru",
                 "    if ($installer.ExitCode -notin @(0, 3010, 1641)) { throw \"Installer exited with code $($installer.ExitCode).\" }",
+                "    if ($installer.ExitCode -ne 1641) { Start-Process -FilePath (Join-Path $appDir 'Kuber.exe') -WorkingDirectory $appDir }",
             ])
         else:
             app_dir = _powershell_quote(_get_install_dir())
@@ -306,8 +422,7 @@ class UpdateInstaller(QObject):
             "    Read-Host 'Press Enter to close this window'",
             "    exit 1",
             "}",
-            "Write-Host 'Update process finished. Press Enter to close this window.'",
-            "Read-Host",
+            "Write-Host 'Update completed and Kuber has been restarted.'",
         ])
         with open(script_path, "w", encoding="utf-8") as script:
             script.write("\n".join(lines))

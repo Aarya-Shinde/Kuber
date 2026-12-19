@@ -44,6 +44,7 @@
 
         <Icon Id="KuberIcon.ico" SourceFile="images\icon.ico" />
         <Property Id="ARPPRODUCTICON" Value="KuberIcon.ico" />
+        <Property Id="ARPINSTALLLOCATION" Value="[INSTALLFOLDER]" />
         <Property Id="ARPHELPLINK" Value="https://github.com/Aarya-Shinde/Kuber" />
         <Property Id="ARPURLINFOABOUT" Value="https://github.com/Aarya-Shinde/Kuber" />
 
