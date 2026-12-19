@@ -16,7 +16,7 @@ from PyQt6.QtWidgets import QApplication, QMessageBox, QProgressDialog
 try:
     from utils.build_version import APP_VERSION
 except ImportError:
-    APP_VERSION = "1.1.0"
+    APP_VERSION = "1.1.1"
 
 GITHUB_RELEASES_URL = "https://github.com/Aarya-Shinde/Kuber/releases/latest"
 
