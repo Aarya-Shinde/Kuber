@@ -1,6 +1,7 @@
 from datetime import date
 from PyQt6.QtWidgets import (
-    QDialog, QLineEdit, QMessageBox, QComboBox, QCheckBox, QLabel, QVBoxLayout
+    QDialog, QLineEdit, QMessageBox, QComboBox, QCheckBox, QLabel, QFormLayout,
+    QVBoxLayout
 )
 from PyQt6.QtCore import Qt
 from db import queries
